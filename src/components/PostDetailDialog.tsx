@@ -187,7 +187,7 @@ const PostDetailDialog: React.FC<PostDetailDialogProps> = ({
                         img.src = '/placeholder.svg';
                         showError(t('postDetailDialog.failedToLoadImage'));
                       };
-                      img.src = currentMedia.urls.large;
+                      img.src = currentMedia.urls.large ?? '/placeholder.svg';
                       return;
                     }
                     img.src = '/placeholder.svg';

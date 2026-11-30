@@ -143,7 +143,7 @@ const PostMediaFrame: React.FC<PostMediaFrameProps> = ({
   const preloadUrls = React.useMemo(
     () =>
       cappedImages.map((image) =>
-        thumbnailUrl(fullSizeUrl(image), THUMB_WIDTHS.dialog),
+        thumbnailUrl(fullSizeUrl(image), THUMB_WIDTHS.dialog) ?? "",
       ),
     [cappedImages],
   );

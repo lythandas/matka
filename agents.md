@@ -117,7 +117,9 @@ Rules that later changes must keep:
   `withoutEnlargement`, WebP carries alpha natively — no flatten, PNG
   transparency survives), cached in `UPLOADS_PATH/thumbs/` (temp+rename).
   Served `immutable` for a year. Old `*.w800.jpg`/`.png` cache entries are
-  dead (old URL shape now 400s).
+  dead (old URL shape now 400s) — one-shot prod cleanup at deploy time:
+  `find "$UPLOADS_PATH/thumbs" -name '*.w800.jpg' -o -name '*.w800.png' -delete`
+  (disk space only, they are never requested again).
 - **Three widths only** (200/400/800, `THUMBNAIL_WIDTHS` backend /
   `THUMB_WIDTHS` frontend, env `THUMBNAIL_WIDTHS` overridable): URLs are
   content-addressed, an open width parameter would let anyone spray the disk
