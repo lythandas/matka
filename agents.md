@@ -32,7 +32,10 @@ in `src/components/ui/` are not edited — wrap them instead).
   that don't render a PostMediaFrame (GridPostCard).
 - `src/utils/mediaLayout.ts` — pure geometry of the block chart (no React, no DOM).
 - `backend/src/routes/` — Fastify routes: `journeyRoutes`, `postRoutes`,
-  `mediaRoutes`, `publicJourneyRoutes`, `userRoutes`, `protectedUserRoutes`.
+  `mediaRoutes`, `publicJourneyRoutes`, `userRoutes`, `protectedUserRoutes`,
+  `uploadRoutes` (extension-tolerant `GET /uploads/:fileName`, see
+  `backend/src/utils/resolveUpload.ts`), `thumbnailRoutes` (`.w800` vignettes).
+  Rate limit 100/min applies to `/api` only — static media is unlimited.
 - `docs/superpowers/` — design specs and plans; `docs/mockups/` — HTML mockups.
   `docs/mockups/post-media-fill-options.html` is the reference for the media frame;
   its option-B geometry is historical (it still implements the old "natural row
