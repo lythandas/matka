@@ -1,0 +1,322 @@
+"use client";
+
+import React, { useState, useRef, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Maximize,
+  Minimize,
+  ChevronLeft,
+  ChevronRight,
+  X,
+  MapPin,
+} from "lucide-react";
+import { format } from "date-fns";
+import MapComponent from "./MapComponent";
+import { showError } from "@/utils/toast";
+import { cn } from "@/lib/utils";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { getAvatarInitials } from "@/lib/utils";
+import { Post, MediaInfo, Journey } from "@/types";
+import { useTranslation } from "react-i18next";
+import { getDateFnsLocale } from "@/utils/date-locales";
+import { thumbnailUrl, currentDialogThumbWidth } from "@/utils/mediaUrls";
+import { resolveArticleSwipe } from "@/utils/articleGestures";
+
+export interface MobileArticleViewProps {
+  post: Post;
+  isOpen: boolean;
+  onClose: () => void;
+  currentIndex: number;
+  totalPosts: number;
+  onNext: () => void;
+  onPrevious: () => void;
+  journey: Journey | null;
+}
+
+type ImageInfo = Extract<MediaInfo, { type: "image" }>;
+
+/**
+ * Full-resolution URL of an image media item, in PostDetailDialog's
+ * preference order — what the zoom layer shows and what a failed
+ * thumbnail retries. Same helper as PostMediaFrame's private one (kept
+ * local here: mediaUrls.ts does not export it).
+ */
+function fullSizeUrl(image: ImageInfo): string {
+  return image.urls.large ?? image.urls.original ?? image.urls.medium ?? "";
+}
+
+/**
+ * Fullscreen mobile article view (photo-first, Google-Photos style):
+ * a fixed photo zone on top, the article text scrolling below, swipes
+ * navigating photos (horizontal) and articles (vertical). No fullscreen
+ * API and no history entry — closing goes through the ✕ button only.
+ */
+const MobileArticleView: React.FC<MobileArticleViewProps> = ({
+  post,
+  isOpen,
+  onClose,
+  currentIndex,
+  totalPosts,
+  onNext,
+  onPrevious,
+  journey,
+}) => {
+  const { t } = useTranslation();
+  const currentLocale = getDateFnsLocale();
+
+  const [currentMediaIndex, setCurrentMediaIndex] = useState(0);
+  const [isPhotoZoom, setIsPhotoZoom] = useState(false);
+  const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
+
+  useEffect(() => {
+    // Reset media index and zoom state when the view opens/closes
+    if (isOpen) {
+      setCurrentMediaIndex(0);
+      setIsPhotoZoom(false);
+    }
+  }, [isOpen]);
+
+  const handleNextMedia = () => {
+    if (post.media_items && post.media_items.length > 0) {
+      setCurrentMediaIndex((prev) => (prev === post.media_items!.length - 1 ? 0 : prev + 1));
+    }
+  };
+
+  const handlePreviousMedia = () => {
+    if (post.media_items && post.media_items.length > 0) {
+      setCurrentMediaIndex((prev) => (prev === 0 ? post.media_items!.length - 1 : prev - 1));
+    }
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0].clientX;
+    touchStartY.current = e.touches[0].clientY;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null || touchStartY.current === null) return;
+    // Deltas computed as start − end (positive = finger up/left = next),
+    // per resolveArticleSwipe's convention.
+    const dx = touchStartX.current - e.changedTouches[0].clientX;
+    const dy = touchStartY.current - e.changedTouches[0].clientY;
+    touchStartX.current = null;
+    touchStartY.current = null;
+    const swipe = resolveArticleSwipe(dx, dy);
+    if (swipe === "article-next") {
+      onNext();
+    } else if (swipe === "article-previous") {
+      onPrevious();
+    } else if (swipe === "photo-next") {
+      handleNextMedia();
+    } else if (swipe === "photo-previous") {
+      handlePreviousMedia();
+    }
+  };
+
+  const authorDisplayName = post.author_name && post.author_surname
+    ? `${post.author_name} ${post.author_surname}`
+    : post.author_name || post.author_username;
+
+  const currentMedia = post.media_items?.[currentMediaIndex];
+  const currentImage = currentMedia?.type === "image" ? currentMedia : undefined;
+
+  const hasMedia = Boolean(post.media_items && post.media_items.length > 0);
+  // Photo-first zone: the post's media (photo or video), or the map
+  // standing in for the photo on a located text post. A text-only post
+  // has no dark zone at all — the article takes the whole screen.
+  const showPhotoZone = hasMedia || Boolean(post.coordinates);
+
+  // The zoom layer alone loads the original full-resolution file; the
+  // article view shows the dialog thumbnail variant (w800 or w1600).
+  const originalUrl = currentImage ? fullSizeUrl(currentImage) : "";
+  const displaySrc = currentImage
+    ? (thumbnailUrl(originalUrl, currentDialogThumbWidth()) ?? originalUrl) || "/placeholder.svg"
+    : "";
+
+  if (!isOpen) return null;
+
+  return (
+    <>
+      <div
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        className="fixed inset-0 z-50 bg-background flex flex-col"
+      >
+        {/* Header: author + date, location pin (no label), post counter, ✕ */}
+        <div className="flex items-center gap-3 p-4 flex-none">
+          {post.author_profile_image_url ? (
+            <Avatar className="h-10 w-10 flex-none">
+              <AvatarImage src={post.author_profile_image_url} alt={authorDisplayName} />
+            </Avatar>
+          ) : (
+            <Avatar className="h-10 w-10 flex-none">
+              <AvatarFallback className="bg-primary text-primary-foreground text-lg">
+                {getAvatarInitials(post.author_name, post.author_username)}
+              </AvatarFallback>
+            </Avatar>
+          )}
+          <div className="min-w-0">
+            <p className="font-semibold text-foreground truncate">
+              {authorDisplayName}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {format(new Date(post.created_at), "PPP p", { locale: currentLocale })}
+            </p>
+          </div>
+          {post.coordinates && (
+            <MapPin className="h-4 w-4 text-muted-foreground flex-none" />
+          )}
+          {totalPosts > 1 && (
+            <span className="ml-auto text-xs text-muted-foreground flex-none">
+              {currentIndex + 1} / {totalPosts}
+            </span>
+          )}
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onClose}
+            className="flex-none"
+          >
+            <X className="h-5 w-5" />
+          </Button>
+        </div>
+
+        {showPhotoZone && (
+          <div className="relative flex-none h-[62vh] bg-black flex items-center justify-center overflow-hidden">
+            {hasMedia ? (
+              <>
+                {currentImage && (
+                  <img
+                    // Article view: the sharpest WebP variant that fills the
+                    // photo zone for this screen (w800 or w1600); only the
+                    // zoom layer below fetches the original full-resolution
+                    // file.
+                    src={displaySrc}
+                    alt={post.title || t("common.postImage")}
+                    className="max-w-full max-h-full object-contain"
+                    onError={(e) => {
+                      // Failed variant: retry the original before giving up
+                      // on the placeholder (attribute read back: element.src
+                      // is absolute). This img is never the zoom layer's, so
+                      // a non-/thumbs/ src is already the original and goes
+                      // straight to the placeholder.
+                      const img = e.currentTarget;
+                      if (img.getAttribute("src")?.startsWith("/thumbs/")) {
+                        img.onerror = () => {
+                          img.onerror = null;
+                          img.src = "/placeholder.svg";
+                          showError(t("postDetailDialog.failedToLoadImage"));
+                        };
+                        img.src = originalUrl || "/placeholder.svg";
+                        return;
+                      }
+                      img.src = "/placeholder.svg";
+                      img.onerror = null;
+                      showError(t("postDetailDialog.failedToLoadImage"));
+                    }}
+                  />
+                )}
+                {currentMedia?.type === "video" && currentMedia.url && (
+                  <video
+                    src={currentMedia.url}
+                    controls
+                    className="max-w-full max-h-full object-contain"
+                  />
+                )}
+
+                {post.media_items && post.media_items.length > 1 && (
+                  <>
+                    {/* Media Navigation Buttons */}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={handlePreviousMedia}
+                      className="absolute left-2 top-1/2 -translate-y-1/2 bg-background/70 rounded-full hover:ring-2 hover:ring-ring hover:bg-transparent hover:text-inherit z-10"
+                    >
+                      <ChevronLeft className="h-5 w-5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={handleNextMedia}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 bg-background/70 rounded-full hover:ring-2 hover:ring-ring hover:bg-transparent hover:text-inherit z-10"
+                    >
+                      <ChevronRight className="h-5 w-5" />
+                    </Button>
+                    {/* Media Indicators */}
+                    <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex space-x-1 z-10">
+                      {post.media_items.map((_, idx) => (
+                        <span
+                          key={idx}
+                          className={cn(
+                            "h-2 w-2 rounded-full bg-white/50",
+                            idx === currentMediaIndex && "bg-white"
+                          )}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                {currentImage && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setIsPhotoZoom(true)}
+                    className="absolute top-2 right-2 bg-background/70 rounded-full hover:ring-2 hover:ring-ring hover:bg-transparent hover:text-inherit z-10"
+                  >
+                    <Maximize className="h-5 w-5" />
+                  </Button>
+                )}
+              </>
+            ) : (
+              // No media but located: the map stands in for the photo
+              post.coordinates && <MapComponent coordinates={post.coordinates} className="w-full h-full" zoom={12} />
+            )}
+          </div>
+        )}
+
+        {/* Article text: title + scrollable message, minimap after the
+            text when the post is both located and has media. */}
+        <div className="flex-1 overflow-y-auto p-4">
+          {post.title && (
+            <h3 className="text-2xl font-bold mb-2 text-foreground">{post.title}</h3>
+          )}
+          <p className="text-lg text-foreground whitespace-pre-wrap mb-4 text-justify">
+            {post.message}
+          </p>
+          {post.coordinates && hasMedia && (
+            <div className="mb-4">
+              <MapComponent coordinates={post.coordinates} className="h-48 w-full" />
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Photo zoom layer: mounted only while zoomed, so the original
+          URL is fetched only in this state. Sits above (and outside) the
+          gesture root on purpose — no swipe navigation here, the browser's
+          native pinch handles the image. */}
+      {isPhotoZoom && currentImage && (
+        <div className="fixed inset-0 z-[60] bg-black flex items-center justify-center">
+          <img
+            src={originalUrl || "/placeholder.svg"}
+            alt={post.title || t("common.postImage")}
+            className="max-w-full max-h-full object-contain"
+          />
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setIsPhotoZoom(false)}
+            className="absolute top-2 right-2 bg-background/70 rounded-full hover:ring-2 hover:ring-ring hover:bg-transparent hover:text-inherit"
+          >
+            <Minimize className="h-5 w-5" />
+          </Button>
+        </div>
+      )}
+    </>
+  );
+};
+
+export default MobileArticleView;
