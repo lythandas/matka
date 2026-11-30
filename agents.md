@@ -110,34 +110,48 @@ in `src/components/ui/` are not edited — wrap them instead).
 Design spec: `docs/superpowers/specs/2026-11-27-image-downscaling-design.md`.
 Rules that later changes must keep:
 
-- **Thumbnails**: cards display `thumbnailUrl()` (800 px wide) instead of the
-  original — list via PostMediaFrame, grid via GridPostCard. The backend route
-  `GET /thumbs/:fileName` (`backend/src/routes/thumbnailRoutes.ts`) derives the
-  source from the file name (`abc-original.jpg.w800.jpg` → the `abc-original.jpg`
-  upload), generates with sharp on first request (EXIF-rotated,
-  `withoutEnlargement`), and caches in `UPLOADS_PATH/thumbs/` (temp+rename, so
-  concurrent requests race safely). Served `immutable` for a year.
-- **One width only** (800, `THUMBNAIL_WIDTH` on both sides): URLs are
+- **Thumbnails**: all raster variants are **WebP q75** served by
+  `GET /thumbs/:fileName` (`backend/src/routes/thumbnailRoutes.ts`) as
+  `abc-original.w{N}.webp` (source extension dropped, resolution tolerant via
+  `resolveUploadFile`). Generated with sharp on first request (EXIF-rotated,
+  `withoutEnlargement`, WebP carries alpha natively — no flatten, PNG
+  transparency survives), cached in `UPLOADS_PATH/thumbs/` (temp+rename).
+  Served `immutable` for a year. Old `*.w800.jpg`/`.png` cache entries are
+  dead (old URL shape now 400s).
+- **Three widths only** (200/400/800, `THUMBNAIL_WIDTHS` backend /
+  `THUMB_WIDTHS` frontend, env `THUMBNAIL_WIDTHS` overridable): URLs are
   content-addressed, an open width parameter would let anyone spray the disk
-  with variants. PNG stays PNG (alpha), svg/gif redirect to the original, other
-  formats become JPEG q75 mozjpeg flattened on white. Unprocessable sources
-  fall back to a redirect to the original, never a hard 500.
+  with variants. Roles: 200/400 are the card variants picked **per rendered
+  block** by `blockThumbWidth` (`block.w × DPR ≤ 256 → w200, else w400`);
+  800 is the article dialog. GridPostCard cells use w400 (no measured cell
+  width). svg/gif redirect to the original. Unprocessable sources fall back
+  to a redirect to the original, never a hard 500. Measured gains vs the old
+  single w800 JPEG: w200 ≈ 3.7 KB, w400 ≈ 10.7 KB, w800 webp ≈ 31 KB
+  (old jpg ≈ 40 KB, original ≈ 6 MB).
+- **Fullscreen-only original**: PostDetailDialog shows the w800 variant and
+  swaps the `<img>` src to the original only while `isFullScreen` is active.
+  Error chain everywhere: thumb → original → placeholder.
 - **Public by design**: `/thumbs` sits outside the authenticated scope, same
   model as the `/uploads` static serving (UUID = capability token). Don't put
   it behind auth without doing the same for `/uploads`.
-- **Ratios**: `useMediaRatios` measures the thumbnail URLs — fine, the backend
-  only shrinks (never crops), so the aspect ratio is identical. A failed
-  thumbnail (backend not upgraded, generation failed) makes the card `<img>`
-  retry the **original** URL before ever showing the placeholder — a frontend
-  deploy ahead of the backend degrades to today's behaviour, not to blank
-  cards.
+- **Ratios**: `useMediaRatios` measures the w400 variant URLs — fine, the
+  backend only shrinks (never crops), so the aspect ratio is identical, and
+  w400 blocks reuse the cached fetch. A failed thumbnail (backend not
+  upgraded, generation failed) makes the card `<img>` retry the **original**
+  URL before ever showing the placeholder — a frontend deploy ahead of the
+  backend degrades to today's behaviour, not to blank cards.
 - **Preloading**: PostMediaFrame/GridPostCard call `useImagePreload` with the
-  full-resolution URLs (`large ?? original`, what PostDetailDialog shows),
-  gated on the card being near the viewport and scheduled via
-  `requestIdleCallback` (2 s timeout; `setTimeout` fallback for Safari). The
-  preloader caps at 2 concurrent low-priority downloads, dedups, and never
-  aborts a started download — the viewport gate + cap is the bandwidth guard.
-  Photos beyond the block cap are *not* preloaded (dialog fetches on demand).
+  **w800 dialog variants** (`thumbnailUrl(large ?? original, 800)` — what
+  PostDetailDialog shows on open), gated on the card being near the viewport
+  and scheduled via `requestIdleCallback` (2 s timeout; `setTimeout` fallback
+  for Safari). The preloader caps at 2 concurrent low-priority downloads,
+  dedups, and never aborts a started download — the viewport gate + cap is
+  the bandwidth guard. Photos beyond the block cap are *not* preloaded
+  (dialog fetches on demand). Nothing preloads the original anymore —
+  fullscreen fetches it on toggle.
 - Upload route unchanged: `mediaInfo.urls` still points everything at the
   original; the frontend derives thumbnails client-side, so legacy DB rows and
   new uploads behave identically.
+- Frontend URL derivation is unit-checked by `npm run check:thumbs`
+  (`scripts/check-thumb-urls.mjs`, pattern of `check:layout`) — part of the
+  merge checks.
