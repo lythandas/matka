@@ -5,8 +5,8 @@ import path from 'path';
 import sharp from 'sharp';
 import {
   THUMBS_PATH,
-  THUMBNAIL_WIDTH,
-  THUMBNAIL_JPEG_QUALITY,
+  THUMBNAIL_WIDTHS,
+  THUMBNAIL_WEBP_QUALITY,
 } from '../config';
 import { resolveUploadFile } from '../utils/resolveUpload';
 
@@ -17,17 +17,18 @@ import { resolveUploadFile } from '../utils/resolveUpload';
  * derive from. Registering this outside the authenticated scope keeps the
  * model coherent.
  *
- * URL shape: /thumbs/<original-file-name>.w<width>.<fmt> — e.g. a request for
+ * URL shape: /thumbs/<original-file-name>.w<width>.webp — e.g. a request for
  * a downscaled version of /uploads/abc-original.jpg is
- * /thumbs/abc-original.jpg.w800.jpg. Only the width configured in
- * THUMBNAIL_WIDTH is served (see config.ts for why).
+ * /thumbs/abc-original.w800.webp (the source extension is dropped: the
+ * variant is always WebP). Only the widths configured in THUMBNAIL_WIDTHS
+ * are served (see config.ts for why).
  *
  * Output format by source extension:
  *   - svg  → 302 to the original (vector, scales by itself)
  *   - gif  → 302 to the original (sharp would flatten animation to one frame)
- *   - png  → PNG (preserves alpha)
- *   - everything else (jpg/jpeg/webp/bmp/tiff) → JPEG quality 75, flattened on
- *     white so a transparent webp does not turn black.
+ *   - everything else (jpg/jpeg/png/webp/bmp/tiff) → WebP quality 75 — WebP
+ *     carries alpha natively, so PNG transparency survives and no flatten is
+ *     needed.
  *
  * Generated thumbnails are cached in THUMBS_PATH under the requested file
  * name and served with immutable caching (the name embeds the source UUID and
@@ -36,12 +37,9 @@ import { resolveUploadFile } from '../utils/resolveUpload';
  */
 
 /** Character set of a valid thumbnail file name (no path separators possible). */
-const THUMB_NAME_PATTERN = /^(.+)\.w(\d{1,4})\.(jpg|png)$/;
+const THUMB_NAME_PATTERN = /^(.+)\.w(\d{1,4})\.webp$/;
 
-const CONTENT_TYPES: Record<string, string> = {
-  jpg: 'image/jpeg',
-  png: 'image/png',
-};
+const WEBP_CONTENT_TYPE = 'image/webp';
 
 function serveThumbnail(reply: FastifyReply, buffer: Buffer, contentType: string): void {
   reply.headers({
@@ -62,7 +60,6 @@ export default async function thumbnailRoutes(fastify: FastifyInstance) {
     }
     const sourceName = match[1];
     const requestedWidth = parseInt(match[2], 10);
-    const requestedFormat = match[3];
 
     // Path traversal guard: the pattern charset allows dots, so reject the
     // ".."-style names explicitly on top of it.
@@ -70,7 +67,7 @@ export default async function thumbnailRoutes(fastify: FastifyInstance) {
       return reply.code(400).send({ message: 'Invalid thumbnail file name' });
     }
 
-    if (requestedWidth !== THUMBNAIL_WIDTH) {
+    if (!THUMBNAIL_WIDTHS.includes(requestedWidth)) {
       return reply.code(404).send({ message: 'Unknown thumbnail width' });
     }
 
@@ -79,7 +76,7 @@ export default async function thumbnailRoutes(fastify: FastifyInstance) {
     // Cache hit: no sharp work, no source resolution, at all.
     try {
       const cached = await fs.readFile(thumbPath);
-      serveThumbnail(reply, cached, CONTENT_TYPES[requestedFormat]);
+      serveThumbnail(reply, cached, WEBP_CONTENT_TYPE);
       return reply;
     } catch {
       // Miss (or unreadable) — resolve the source and regenerate below.
@@ -103,32 +100,22 @@ export default async function thumbnailRoutes(fastify: FastifyInstance) {
       return reply.redirect(`/uploads/${encodeURIComponent(resolved.fileName)}`);
     }
 
-    const outputFormat = resolved.ext === 'png' ? 'png' : 'jpg';
-    if (requestedFormat !== outputFormat) {
-      return reply.code(404).send({ message: 'Unknown thumbnail variant' });
-    }
-
-    const contentType = CONTENT_TYPES[outputFormat];
-
     const sourcePath = resolved.filePath;
     let buffer: Buffer;
     try {
       // rotate() applies the EXIF orientation before resizing, so a phone
       // photo keeps its upright orientation; withoutEnlargement keeps an
       // already-small image at its natural size instead of blurring it up.
-      let pipeline = sharp(sourcePath).rotate().resize({
-        width: THUMBNAIL_WIDTH,
-        withoutEnlargement: true,
-      });
-      if (outputFormat === 'png') {
-        pipeline = pipeline.png({ compressionLevel: 9 });
-      } else {
-        pipeline = pipeline.flatten({ background: '#ffffff' }).jpeg({
-          quality: THUMBNAIL_JPEG_QUALITY,
-          mozjpeg: true,
-        });
-      }
-      buffer = await pipeline.toBuffer();
+      // WebP carries alpha natively: PNG transparency survives without a
+      // flatten, and a transparent source no longer risks turning black.
+      buffer = await sharp(sourcePath)
+        .rotate()
+        .resize({
+          width: requestedWidth,
+          withoutEnlargement: true,
+        })
+        .webp({ quality: THUMBNAIL_WEBP_QUALITY })
+        .toBuffer();
     } catch (error: unknown) {
       // Unprocessable file: degrade to the original instead of a hard error,
       // so a broken thumbnail never blocks a card.
@@ -150,7 +137,7 @@ export default async function thumbnailRoutes(fastify: FastifyInstance) {
       fastify.log.warn(error, `Failed to cache thumbnail ${fileName}`);
     }
 
-    serveThumbnail(reply, buffer, contentType);
+    serveThumbnail(reply, buffer, WEBP_CONTENT_TYPE);
     return reply;
   });
 }

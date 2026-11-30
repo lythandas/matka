@@ -19,13 +19,18 @@ export const UPLOADS_PATH = process.env.UPLOADS_PATH || path.join(__dirname, '..
 // first request with sharp, cached on disk next to the uploads.
 export const THUMBS_PATH = process.env.THUMBS_PATH || path.join(UPLOADS_PATH, 'thumbs');
 
-// Only one thumbnail width is served: URLs are content-addressed (original
+// Only these thumbnail widths are served: URLs are content-addressed (original
 // name + width), so an open-ended width parameter would let anyone fill the
-// disk with variants. Bump this and old cached thumbnails simply stop being
+// disk with variants. Keep in sync with THUMB_WIDTHS in src/utils/mediaUrls.ts
+// (frontend): 200/400 are the card variants picked per rendered block, 800 is
+// the article dialog. Bump this and old cached thumbnails simply stop being
 // requested.
-export const THUMBNAIL_WIDTH = parseInt(process.env.THUMBNAIL_WIDTH || '800', 10);
+export const THUMBNAIL_WIDTHS: readonly number[] = (process.env.THUMBNAIL_WIDTHS || '200,400,800')
+  .split(',')
+  .map(s => parseInt(s.trim(), 10))
+  .filter(n => Number.isInteger(n) && n > 0 && n <= 4096);
 
-export const THUMBNAIL_JPEG_QUALITY = 75;
+export const THUMBNAIL_WEBP_QUALITY = 75;
 
 // CORS origin — comma-separated list of allowed origins, or '*' for all
 export const CORS_ORIGIN = process.env.CORS_ORIGIN || '*';
