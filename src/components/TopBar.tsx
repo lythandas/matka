@@ -45,13 +45,15 @@ const TopBar: React.FC<TopBarProps> = ({ setIsCreateJourneyDialogOpen }) => {
           variant="outline"
           className={cn(
             "justify-between text-base font-semibold flex items-center",
-            isMobileView ? "w-full" : "min-w-[150px]",
+            isMobileView ? "w-full min-w-0" : "min-w-[150px]",
             "bg-background text-foreground hover:bg-accent hover:text-accent-foreground",
             "hover:ring-2 hover:ring-ring hover:bg-transparent hover:text-inherit"
           )}
         >
-          {selectedJourney ? selectedJourney.name : t('topBar.selectJourney')}
-          <ChevronDown className="ml-2 h-4 w-4" />
+          <span className="min-w-0 flex-1 truncate">
+            {selectedJourney ? selectedJourney.name : t('topBar.selectJourney')}
+          </span>
+          <ChevronDown className="ml-2 h-4 w-4 shrink-0" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className={isMobileView ? "w-full" : "w-56"} align={isMobileView ? "start" : "end"}>
@@ -66,9 +68,12 @@ const TopBar: React.FC<TopBarProps> = ({ setIsCreateJourneyDialogOpen }) => {
               onClick={() => {
                 setSelectedJourney(journey);
               }}
-              className={selectedJourney?.id === journey.id ? "bg-accent text-accent-foreground" : ""}
+              className={cn(
+                selectedJourney?.id === journey.id ? "bg-accent text-accent-foreground" : "",
+                "min-w-0"
+              )}
             >
-              {journey.name}
+              <span className="min-w-0 truncate">{journey.name}</span>
             </DropdownMenuItem>
           ))
         )}

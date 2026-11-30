@@ -413,7 +413,11 @@ const Index = () => {
         )}
 
         {(posts.length > 0 || drafts.length > 0) && (
-          <Tabs defaultValue="posts" className="w-full mt-8">
+          <>
+            <h2 className="text-2xl font-bold text-foreground truncate">
+              {selectedJourney.name}
+            </h2>
+            <Tabs defaultValue="posts" className="w-full mt-8">
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="posts">{t('indexPage.publishedPosts')}</TabsTrigger>
               <TabsTrigger value="drafts">{t('indexPage.drafts')}</TabsTrigger>
@@ -476,7 +480,7 @@ const Index = () => {
                     })}
                   </div>
                 ) : viewMode === 'grid' ? (
-                  <div className="grid grid-cols-3 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                  <div className="grid grid-cols-2 landscape:grid-cols-3 sm:grid-cols-2 sm:landscape:grid-cols-3 lg:grid-cols-3 gap-6">
                     {displayedPosts.map((post, index) => {
                       const isPostAuthor = user?.id === post.user_id;
                       const isJourneyOwner = selectedJourney?.user_id === user?.id;
@@ -577,7 +581,8 @@ const Index = () => {
                 </div>
               )}
             </TabsContent>
-          </Tabs>
+            </Tabs>
+          </>
         )}
       </>
     );

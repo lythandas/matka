@@ -646,7 +646,7 @@
   justify-content: center;
   transition: background-color 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
 
-  bottom: 5rem;
+  bottom: 2.5rem;
   left: 50%;
   transform: translateX(-50%);
 

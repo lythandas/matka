@@ -54,15 +54,15 @@ const PublicPageLayout: React.FC<PublicPageLayoutProps> = () => {
       <header className="flex items-center justify-between py-4 px-4 sm:px-6 lg:px-8 border-b border-border bg-background sticky top-0 z-30">
         <div className="flex items-center">
           <Compass className="mr-2 h-6 w-6 text-foreground" />
-          <h1 className="text-2xl font-extrabold text-foreground">{t('app.name')}</h1>
+          <h1 className="sr-only sm:not-sr-only text-2xl font-extrabold text-foreground">{t('app.name')}</h1>
         </div>
         {currentJourney && (
-          <div className="flex items-baseline space-x-2">
-            <h2 className="text-xl font-semibold text-foreground">
+          <div className="flex items-baseline space-x-2 max-sm:min-w-0">
+            <h2 className="text-xl font-semibold text-foreground max-sm:min-w-0 max-sm:truncate">
               {currentJourney.name}
             </h2>
             {ownerDisplayName && (
-              <span className="text-base font-normal text-muted-foreground">
+              <span className="hidden sm:inline text-base font-normal text-muted-foreground">
                 {t('publicJourneyPage.byOwner', { owner: ownerDisplayName })}
               </span>
             )}
