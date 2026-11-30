@@ -343,8 +343,9 @@
       ring.style.top = (dir > 0 ? pr.height - 90 : 70) + "px";
       // Le cercle suit le tir : il monte quand on tire vers le haut
       // (suivant), descend quand on tire vers le bas (précédent),
-      // dans la limite de ±26 px.
-      var travel = Math.max(-26, Math.min(26, (dy || 0) * 0.25));
+      // dans la limite de ±26 px. NB : dy positif = doigt vers le haut,
+      // mais translateY positif = vers le bas → signe inversé.
+      var travel = Math.max(-26, Math.min(26, -(dy || 0) * 0.25));
       ring.style.transform = "translateY(" + travel + "px)";
       arrow.textContent = dir > 0 ? "↑" : "↓";
       setProgress(ring, prog);
