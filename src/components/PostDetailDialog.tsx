@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Maximize, Minimize, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Compass } from 'lucide-react';
+import { Maximize, Minimize, ChevronLeft, ChevronRight, ChevronUp, ChevronDown } from 'lucide-react';
 import { format } from 'date-fns';
 import MapComponent from './MapComponent';
 import { showError } from '@/utils/toast';
@@ -122,11 +122,20 @@ const PostDetailDialog: React.FC<PostDetailDialogProps> = ({
 
   const currentMedia = post.media_items?.[currentMediaIndex];
 
+  // A post with media (photo or video) or a location keeps the two-column
+  // media+details layout — the map stands in for the photo. A text-only post
+  // has no media column at all: the article takes the full width and the
+  // dialog's height follows its text instead of the fixed 90vh media frame.
+  const hasMedia = Boolean(post.media_items && post.media_items.length > 0);
+  const showMediaColumn = hasMedia || Boolean(post.coordinates);
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className={cn(
         "flex flex-col p-0", // Base is column, no padding on content itself
-        isFullScreen ? "w-screen h-screen max-w-none max-h-none" : "sm:max-w-[90vw] max-w-[98vw] h-[90vh]",
+        isFullScreen ? "w-screen h-screen max-w-none max-h-none" : "sm:max-w-[90vw] max-w-[98vw]",
+        !isFullScreen && !showMediaColumn && "sm:max-w-2xl max-h-[90vh]", // text-only: sized by the text
+        !isFullScreen && showMediaColumn && "h-[90vh]",
         "lg:flex-row" // On large screens, make it a row
       )}>
         {/* Post Navigation Buttons (desktop only — mobile uses swipe) */}
@@ -152,7 +161,10 @@ const PostDetailDialog: React.FC<PostDetailDialogProps> = ({
             </Button>
           </>
         )}
-        {/* Media Column (Left on large screens, top on small screens) */}
+        {/* Media Column (Left on large screens, top on small screens) —
+            only when there is something to show: media, or the map standing
+            in for the photo on a located text post. */}
+        {showMediaColumn && (
         <div
           ref={mediaRef}
           onTouchStart={isMobile ? handleTouchStart : undefined}
@@ -248,20 +260,19 @@ const PostDetailDialog: React.FC<PostDetailDialogProps> = ({
                 {isFullScreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
               </Button>
             </>
-          ) : post.coordinates ? ( // Display map if no media but has coordinates
-            <MapComponent coordinates={post.coordinates} className="w-full h-full" zoom={12} />
-          ) : (
-            <div className="text-center py-8 text-muted-foreground">
-              <Compass className="h-12 w-12 mx-auto mb-2" />
-              <p>{t('postDetailDialog.noMedia')}</p>
-            </div>
+          ) : ( // No media but located: the map stands in for the photo
+            post.coordinates && <MapComponent coordinates={post.coordinates} className="w-full h-full" zoom={12} />
           )}
         </div>
+        )}
 
-        {/* Details Column (Right on large screens, bottom on small screens) */}
+        {/* Details Column (Right on large screens, bottom on small screens) —
+            full width when there is no media column to sit next to. */}
         <div className={cn(
-          "flex flex-col lg:w-1/4 p-4 overflow-y-auto",
-          "border-t lg:border-t-0 lg:border-l border-border" // Border between sections
+          "flex flex-col p-4 overflow-y-auto",
+          showMediaColumn
+            ? "lg:w-1/4 border-t lg:border-t-0 lg:border-l border-border" // Border between sections
+            : "w-full" // Text-only article: the article is the dialog
         )}>
           <DialogHeader className="pb-4">
             {/* Removed DialogTitle and DialogDescription */}

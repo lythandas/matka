@@ -128,7 +128,12 @@ Rules that later changes must keep:
   ≤ 1024 → w800, above → w1600 — e.g. two photos on a retina desktop get
   w800 blocks, a single-photo retina card gets w1600); the article dialog
   picks per screen via `dialogThumbWidth` (viewport × DPR ≤ 1024 → w800,
-  else w1600). GridPostCard cells use w400 (no measured cell width).
+  else w1600).
+- **Dialog layout by content**: a post with media (or a location — the map
+  stands in for the photo) keeps the media-column + details-column layout;
+  a text-only post drops the media column entirely — the article takes the
+  full width (`sm:max-w-2xl`) and the dialog's height follows its text
+  (no fixed 90vh). GridPostCard cells use w400 (no measured cell width).
   svg/gif redirect to the original. Unprocessable sources fall back to a
   redirect to the original, never a hard 500. Measured gains vs the old
   single w800 JPEG: w200 ≈ 3.7 KB, w400 ≈ 10.7 KB, w800 webp ≈ 31 KB,
