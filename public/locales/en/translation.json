@@ -422,5 +422,10 @@
     "purple": "Purple",
     "brown": "Brown",
     "teal": "Teal"
+  },
+  "mobileArticleView": {
+    "keepPulling": "Keep pulling…",
+    "olderArticle": "Older article",
+    "newerArticle": "Newer article"
   }
 }

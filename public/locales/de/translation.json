@@ -422,5 +422,10 @@
     "purple": "Lila",
     "brown": "Braun",
     "teal": "Türkis"
+  },
+  "mobileArticleView": {
+    "keepPulling": "Weiter ziehen…",
+    "olderArticle": "Älterer Artikel",
+    "newerArticle": "Neuerer Artikel"
   }
 }

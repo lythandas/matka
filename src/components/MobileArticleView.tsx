@@ -7,6 +7,8 @@ import {
   Minimize,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
+  ChevronDown,
   X,
   MapPin,
 } from "lucide-react";
@@ -31,6 +33,13 @@ export interface MobileArticleViewProps {
   onNext: () => void;
   onPrevious: () => void;
   journey: Journey | null;
+  /**
+   * Index delta (±1) that moves toward a MORE RECENT post — the list order
+   * differs per page (newest-first lists use -1, oldest-first use +1).
+   * Pulling down navigates toward newer, pulling up toward older.
+   * @default -1
+   */
+  newerDirection?: 1 | -1;
 }
 
 type ImageInfo = Extract<MediaInfo, { type: "image" }>;
@@ -45,13 +54,38 @@ function fullSizeUrl(image: ImageInfo): string {
   return image.urls.large ?? image.urls.original ?? image.urls.medium ?? "";
 }
 
+/* ── Gesture tuning ─────────────────────────────────────────────────
+ * A quick flick (fast vertical gesture) scrolls the article text
+ * natively. A slow, sustained vertical pull anywhere on the view (photo
+ * or text) fills the progress ring; a full ring at release navigates:
+ * pull down → more recent article, pull up → older article. Horizontal
+ * swipes on the photo zone keep switching photos. */
+const PULL_THRESHOLD = 110; // px of pull for a full ring
+const FLICK_VELOCITY = 1.0; // px/ms above which a gesture is a flick
+const GESTURE_ARM = 10;     // px before an undecided gesture commits to a mode
+const RING_TRAVEL = 26;     // max px the ring drifts with the finger
+const RING_RADIUS = 22;
+const RING_CIRC = 2 * Math.PI * RING_RADIUS;
+const SLIDE_MS = 340;       // article slide transition duration
+
+type GestureMode = "undecided" | "scroll" | "pull" | "horizontal";
+
+interface GestureState {
+  mode: GestureMode | null;
+  startX: number;
+  startY: number;
+  lastY: number;
+  lastT: number;
+  startScroll: number;
+  stolen: boolean; // we preventDefault'ed: the gesture is ours, not native
+  dir: 1 | -1;
+}
+
 /**
- * Fullscreen mobile article view (photo-first, Google-Photos style):
- * an aspect-adaptive photo zone on top (portrait capped at 62vh,
- * landscape only as tall as its natural height — no letterboxing),
- * the article text scrolling below, swipes navigating photos
- * (horizontal) and articles (vertical). No fullscreen API; the Android
- * back button and the ✕ both close it, via a pushed history entry.
+ * Fullscreen mobile article view (photo-first). Vertical navigation is a
+ * pull-to-navigate ring (see constants above); the photo zoom layer is a
+ * CSS fullscreen state (no fullscreen API — iOS), holding the only
+ * original-resolution img in the DOM.
  */
 const MobileArticleView: React.FC<MobileArticleViewProps> = ({
   post,
@@ -62,37 +96,73 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
   onNext,
   onPrevious,
   journey,
+  newerDirection = -1,
 }) => {
   const { t } = useTranslation();
   const currentLocale = getDateFnsLocale();
 
   const [currentMediaIndex, setCurrentMediaIndex] = useState(0);
   const [isPhotoZoom, setIsPhotoZoom] = useState(false);
-  const touchStartX = useRef<number | null>(null);
-  const touchStartY = useRef<number | null>(null);
+  // Live ring state during a pull (dir: +1 = pulling up, -1 = pulling down).
+  const [pull, setPull] = useState<{ dir: 1 | -1; prog: number; travel: number } | null>(null);
+  // Slide transition: the leaving article (ghost layer) + its direction.
+  const [slide, setSlide] = useState<{ fingerDir: 1 | -1; prevPost: Post } | null>(null);
+
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const textRef = useRef<HTMLDivElement | null>(null);
+  const gesture = useRef<GestureState>({
+    mode: null, startX: 0, startY: 0, lastY: 0, lastT: 0, startScroll: 0, stolen: false, dir: 1,
+  });
+  const slideActiveRef = useRef(false);
+  const slideTimerRef = useRef<number | null>(null);
   // True while a history entry pushed by this view is still unconsumed:
   // the ✕ must go through history.back() (consuming the entry, the
   // popstate listener then closes the view) instead of calling onClose
   // directly, or the entry would stay orphaned behind the app.
   const pushedHistoryRef = useRef(false);
 
-  useEffect(() => {
-    // Reset media index and zoom state when the view opens/closes, and
-    // when the swiped-to post changes while it stays open: an index
-    // carried over from a longer media list could point past the new
-    // post's end (empty photo zone with chevrons still rendered).
-    setCurrentMediaIndex(0);
-    setIsPhotoZoom(false);
-  }, [isOpen, post.id]);
+  // Fresh-at-gesture-time values: native touch handlers live in an
+  // [isOpen] effect, so everything they read must come through this ref,
+  // not from the render closure (post/index change after commits).
+  const latest = useRef({ post, currentIndex, totalPosts, newerDirection, onNext, onPrevious });
+  latest.current = { post, currentIndex, totalPosts, newerDirection, onNext, onPrevious };
 
   useEffect(() => {
-    // Android back button support: on open, push one history entry and
-    // close the view when it is popped. Pushed ONLY on open — swiping to
-    // another post keeps the view open (same entry) and must not stack
-    // new ones. Known accepted: back while the photo zoom layer is open
-    // closes the whole view (the zoom is a plain CSS layer, not a
-    // history step), and a programmatic close by the parent leaves the
-    // pushed entry orphaned (one dead back press later).
+    // Reset media index, zoom, ring and slide state when the view
+    // opens/closes and when the navigated-to post changes while open.
+    setCurrentMediaIndex(0);
+    setIsPhotoZoom(false);
+    setPull(null);
+    if (textRef.current) textRef.current.scrollTop = 0;
+  }, [isOpen, post.id]);
+
+  // Lock the background page (timeline) while the view is open: no scroll
+  // chaining to the feed behind, fixing the "timeline scrolls behind the
+  // article" bug regardless of the article text's own scroll state.
+  useEffect(() => {
+    if (!isOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [isOpen]);
+
+  // Clear a pending slide timer on unmount.
+  useEffect(() => {
+    return () => {
+      if (slideTimerRef.current !== null) window.clearTimeout(slideTimerRef.current);
+    };
+  }, []);
+
+  // Android back button support: on open, push one history entry and
+  // close the view when it is popped. Pushed ONLY on open — navigating
+  // to another post keeps the view open (same entry) and must not stack
+  // new ones. Known accepted: back while the photo zoom layer is open
+  // closes the whole view (the zoom is a plain CSS layer, not a history
+  // step), and a programmatic close by the parent leaves the pushed
+  // entry orphaned (one dead back press later).
+  useEffect(() => {
     if (!isOpen) return;
     // Idempotent per open: React StrictMode double-invokes effects in
     // dev (run → cleanup → run on the same instance, refs retained) —
@@ -130,96 +200,213 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
   };
 
   const handleNextMedia = () => {
-    if (post.media_items && post.media_items.length > 0) {
-      setCurrentMediaIndex((prev) => (prev === post.media_items!.length - 1 ? 0 : prev + 1));
+    const items = latest.current.post.media_items;
+    if (items && items.length > 0) {
+      setCurrentMediaIndex((prev) => (prev === items.length - 1 ? 0 : prev + 1));
     }
   };
 
   const handlePreviousMedia = () => {
-    if (post.media_items && post.media_items.length > 0) {
-      setCurrentMediaIndex((prev) => (prev === 0 ? post.media_items!.length - 1 : prev - 1));
+    const items = latest.current.post.media_items;
+    if (items && items.length > 0) {
+      setCurrentMediaIndex((prev) => (prev === 0 ? items.length - 1 : prev - 1));
     }
   };
 
-  const handleTouchStart = (e: React.TouchEvent) => {
-    // Record the start point only for a single-finger touch: a second
-    // finger landing (pinch) must not overwrite it, or the first finger's
-    // touchend would compute its delta against the other finger's start.
-    if (e.touches.length !== 1) return;
-    touchStartX.current = e.touches[0].clientX;
-    touchStartY.current = e.touches[0].clientY;
-  };
+  // Native (non-passive) touch listeners: the pull must be able to
+  // preventDefault native scrolling once armed, which React's synthetic
+  // passive touchmove cannot do.
+  useEffect(() => {
+    if (!isOpen) return;
+    const root = rootRef.current;
+    if (!root) return;
 
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    if (touchStartX.current === null || touchStartY.current === null) return;
-    // A finger still down means not a completed swipe (end of a pinch):
-    // bail and clear the start point so the remaining finger's touchend
-    // cannot resolve against it either.
-    if (e.touches.length > 0) {
-      touchStartX.current = null;
-      touchStartY.current = null;
-      return;
-    }
-    // Deltas computed as start − end (positive = finger up/left = next),
-    // per resolveArticleSwipe's convention.
-    const dx = touchStartX.current - e.changedTouches[0].clientX;
-    const dy = touchStartY.current - e.changedTouches[0].clientY;
-    touchStartX.current = null;
-    touchStartY.current = null;
-    const swipe = resolveArticleSwipe(dx, dy);
-    if (swipe === "article-next") {
-      onNext();
-    } else if (swipe === "article-previous") {
-      onPrevious();
-    } else if (swipe === "photo-next") {
-      handleNextMedia();
-    } else if (swipe === "photo-previous") {
-      handlePreviousMedia();
-    }
-  };
+    // Elements whose native touch behaviour must win over our gestures.
+    const bail = (e: TouchEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target || typeof target.closest !== "function") return true;
+      return !!target.closest("video, .leaflet-container");
+    };
 
-  const authorDisplayName = post.author_name && post.author_surname
-    ? `${post.author_name} ${post.author_surname}`
-    : post.author_name || post.author_username;
+    const canGo = (dir: 1 | -1) => {
+      const { currentIndex: ci, totalPosts: total, newerDirection: nd } = latest.current;
+      const delta = dir < 0 ? nd : -nd; // pull down = newer, pull up = older
+      const target = ci + delta;
+      return total > 1 && target >= 0 && target < total;
+    };
+
+    const commit = (fingerDir: 1 | -1) => {
+      const { post: current, onNext: next, onPrevious: prev, newerDirection: nd } = latest.current;
+      const delta = fingerDir < 0 ? nd : -nd;
+      slideActiveRef.current = true;
+      setSlide({ fingerDir, prevPost: current });
+      if (delta > 0) next();
+      else prev();
+      slideTimerRef.current = window.setTimeout(() => {
+        slideTimerRef.current = null;
+        slideActiveRef.current = false;
+        setSlide(null);
+      }, SLIDE_MS);
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      const g = gesture.current;
+      if (e.touches.length !== 1 || slideActiveRef.current || bail(e)) {
+        g.mode = null;
+        setPull(null);
+        return;
+      }
+      g.mode = "undecided";
+      g.startX = e.touches[0].clientX;
+      g.startY = e.touches[0].clientY;
+      g.lastY = g.startY;
+      g.lastT = performance.now();
+      g.startScroll = textRef.current?.scrollTop ?? 0;
+      g.stolen = false;
+      g.dir = 1;
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      const g = gesture.current;
+      if (g.mode === null || e.touches.length !== 1) return;
+      const y = e.touches[0].clientY;
+      const now = performance.now();
+      const v = Math.abs(y - g.lastY) / Math.max(now - g.lastT, 1);
+      g.lastY = y;
+      g.lastT = now;
+      const dxTotal = g.startX - e.touches[0].clientX;
+      const dyTotal = g.startY - y; // + = finger moved up
+
+      if (g.mode === "undecided") {
+        if (Math.abs(dxTotal) > Math.abs(dyTotal) && Math.abs(dxTotal) > GESTURE_ARM) {
+          g.mode = "horizontal"; // photo swipe; horizontal is never panned natively
+          return;
+        }
+        if (v > FLICK_VELOCITY) {
+          g.mode = "scroll"; // flick: let native scrolling take it
+          return;
+        }
+        // Slow vertical gesture: it may become a pull — reserve it before
+        // the browser starts scrolling (preventDefault only works early).
+        e.preventDefault();
+        g.stolen = true;
+        if (Math.abs(dyTotal) > GESTURE_ARM) {
+          const dir: 1 | -1 = dyTotal >= 0 ? 1 : -1;
+          if (canGo(dir)) {
+            g.mode = "pull";
+            g.dir = dir;
+          } else {
+            g.mode = "scroll"; // nothing to navigate to that way
+          }
+        }
+        return;
+      }
+
+      if (g.mode === "scroll") {
+        // If we stole the gesture before it accelerated, drive the text
+        // scroll ourselves (native scrolling cannot engage mid-gesture).
+        if (g.stolen && textRef.current) {
+          textRef.current.scrollTop = g.startScroll - (y - g.startY);
+        }
+        return;
+      }
+
+      if (g.mode === "pull") {
+        e.preventDefault();
+        // Only displacement in the pull direction fills the ring;
+        // reversing the finger drains it. The ring itself drifts with
+        // the finger either way.
+        const signed = (dyTotal * g.dir) / PULL_THRESHOLD;
+        const prog = Math.max(0, signed);
+        const travel = Math.max(-RING_TRAVEL, Math.min(RING_TRAVEL, -dyTotal * 0.25));
+        setPull({ dir: g.dir, prog, travel });
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      const g = gesture.current;
+      if (g.mode === null) return;
+      // A finger still down means an aborted gesture (pinch): drop it.
+      if (e.touches.length > 0) {
+        g.mode = null;
+        setPull(null);
+        return;
+      }
+      const mode = g.mode;
+      g.mode = null;
+      const endX = e.changedTouches[0]?.clientX ?? g.startX;
+      const endY = e.changedTouches[0]?.clientY ?? g.startY;
+      const dx = g.startX - endX;
+      const dy = g.startY - endY;
+
+      if (mode === "horizontal") {
+        const swipe = resolveArticleSwipe(dx, dy);
+        if (swipe === "photo-next") handleNextMedia();
+        else if (swipe === "photo-previous") handlePreviousMedia();
+        return;
+      }
+      if (mode === "pull") {
+        const prog = Math.max(0, (dy * g.dir) / PULL_THRESHOLD);
+        setPull(null);
+        if (prog >= 1) commit(g.dir);
+      }
+    };
+
+    root.addEventListener("touchstart", onTouchStart, { passive: true });
+    root.addEventListener("touchmove", onTouchMove, { passive: false });
+    root.addEventListener("touchend", onTouchEnd);
+    root.addEventListener("touchcancel", onTouchEnd);
+    return () => {
+      root.removeEventListener("touchstart", onTouchStart);
+      root.removeEventListener("touchmove", onTouchMove);
+      root.removeEventListener("touchend", onTouchEnd);
+      root.removeEventListener("touchcancel", onTouchEnd);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   // Effective media index, clamped at render: the [isOpen, post.id]
-  // reset runs after paint, so a post-changing swipe must not render
+  // reset runs after paint, so a post-changing commit must not render
   // even one frame pointing past the new post's (shorter) media list.
   const effectiveMediaIndex = Math.min(
     currentMediaIndex,
     Math.max((post.media_items?.length ?? 0) - 1, 0),
   );
-  const currentMedia = post.media_items?.[effectiveMediaIndex];
-  const currentImage = currentMedia?.type === "image" ? currentMedia : undefined;
 
-  const hasMedia = Boolean(post.media_items && post.media_items.length > 0);
-  // Photo-first zone: the post's media (photo or video), or the map
-  // standing in for the photo on a located text post. A text-only post
-  // has no dark zone at all — the article takes the whole screen.
-  const showPhotoZone = hasMedia || Boolean(post.coordinates);
+  /**
+   * The article body (header, photo zone, text zone), shared by the live
+   * layer and the leaving ghost layer of the slide transition. The ghost
+   * renders the previous post with media index 0 and no interactive
+   * chrome (it is pointer-events-none and lives for 340 ms).
+   */
+  const renderBody = (p: Post, ghost: boolean) => {
+    const mediaIndex = ghost
+      ? 0
+      : Math.min(effectiveMediaIndex, Math.max((p.media_items?.length ?? 0) - 1, 0));
+    const media = p.media_items?.[mediaIndex];
+    const image = media?.type === "image" ? media : undefined;
+    const hasMedia = Boolean(p.media_items && p.media_items.length > 0);
+    const showPhotoZone = hasMedia || Boolean(p.coordinates);
+    const originalUrl = image ? fullSizeUrl(image) : "";
+    const displaySrc = image
+      ? (thumbnailUrl(originalUrl, currentDialogThumbWidth()) ?? originalUrl) || "/placeholder.svg"
+      : "";
+    const authorDisplayName = p.author_name && p.author_surname
+      ? `${p.author_name} ${p.author_surname}`
+      : p.author_name || p.author_username;
 
-  // The zoom layer alone loads the original full-resolution file; the
-  // article view shows the dialog thumbnail variant (w800 or w1600).
-  const originalUrl = currentImage ? fullSizeUrl(currentImage) : "";
-  const displaySrc = currentImage
-    ? (thumbnailUrl(originalUrl, currentDialogThumbWidth()) ?? originalUrl) || "/placeholder.svg"
-    : "";
-
-  if (!isOpen) return null;
-
-  return (
-    <>
-      <div className="fixed inset-0 z-50 bg-background flex flex-col">
+    return (
+      <>
         {/* Header: author + date, location pin (no label), post counter, ✕ */}
         <div className="flex items-center gap-3 p-4 flex-none">
-          {post.author_profile_image_url ? (
+          {p.author_profile_image_url ? (
             <Avatar className="h-10 w-10 flex-none">
-              <AvatarImage src={post.author_profile_image_url} alt={authorDisplayName} />
+              <AvatarImage src={p.author_profile_image_url} alt={authorDisplayName} />
             </Avatar>
           ) : (
             <Avatar className="h-10 w-10 flex-none">
               <AvatarFallback className="bg-primary text-primary-foreground text-lg">
-                {getAvatarInitials(post.author_name, post.author_username)}
+                {getAvatarInitials(p.author_name, p.author_username)}
               </AvatarFallback>
             </Avatar>
           )}
@@ -228,62 +415,47 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
               {authorDisplayName}
             </p>
             <p className="text-sm text-muted-foreground">
-              {format(new Date(post.created_at), "PPP p", { locale: currentLocale })}
+              {format(new Date(p.created_at), "PPP p", { locale: currentLocale })}
             </p>
           </div>
-          {post.coordinates && (
+          {p.coordinates && (
             <MapPin className="h-4 w-4 text-muted-foreground flex-none" />
           )}
-          {totalPosts > 1 && (
+          {!ghost && totalPosts > 1 && (
             <span className="ml-auto text-xs text-muted-foreground flex-none">
               {currentIndex + 1} / {totalPosts}
             </span>
           )}
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={handleCloseFromButton}
-            className="flex-none"
-          >
-            <X className="h-5 w-5" />
-          </Button>
+          {!ghost && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={handleCloseFromButton}
+              className="flex-none"
+            >
+              <X className="h-5 w-5" />
+            </Button>
+          )}
         </div>
 
         {showPhotoZone && (
-          <div
-            // Gestures live on the photo zone (and on the text zone only
-            // for text-only posts), not on the root: a finger drag that
-            // scrolls the article text must never resolve as an article
-            // swipe. Same scoping as PostDetailDialog's touch handling.
-            onTouchStart={handleTouchStart}
-            onTouchEnd={handleTouchEnd}
-            className={cn(
-              // Height follows the media: no fixed height here — the img/
-              // video caps itself at 62vh (max-h-[62vh] w-auto h-auto
-              // object-contain), so a landscape photo only takes its
-              // natural height and the text below gets the room back.
-              // The map stand-in (no media) is the one fixed case: 40vh.
-              "relative flex-none bg-black flex items-center justify-center overflow-hidden",
-              !hasMedia && "h-[40vh]",
-            )}
-          >
+          <div className="relative flex-none bg-black flex items-center justify-center overflow-hidden">
             {hasMedia ? (
               <>
-                {currentImage && (
+                {image && (
                   <img
-                    // Article view: the sharpest WebP variant that fills the
-                    // photo zone for this screen (w800 or w1600); only the
-                    // zoom layer below fetches the original full-resolution
-                    // file.
+                    // Article view: the dialog thumbnail variant (w800 or
+                    // w1600); only the zoom layer below fetches the
+                    // original full-resolution file.
                     src={displaySrc}
-                    alt={post.title || t("common.postImage")}
+                    alt={p.title || t("common.postImage")}
                     className="max-w-full max-h-[62vh] w-auto h-auto object-contain"
                     onError={(e) => {
-                      // Failed variant: retry the original before giving up
-                      // on the placeholder (attribute read back: element.src
-                      // is absolute). This img is never the zoom layer's, so
-                      // a non-/thumbs/ src is already the original and goes
-                      // straight to the placeholder.
+                      // Failed variant: retry the original before giving
+                      // up on the placeholder (attribute read back:
+                      // element.src is absolute). A non-/thumbs/ src is
+                      // already the original and goes straight to the
+                      // placeholder.
                       const img = e.currentTarget;
                       if (img.getAttribute("src")?.startsWith("/thumbs/")) {
                         img.onerror = () => {
@@ -300,19 +472,20 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
                     }}
                   />
                 )}
-                {currentMedia?.type === "video" && currentMedia.url && (
+                {media?.type === "video" && media.url && (
                   <video
-                    src={currentMedia.url}
+                    src={media.url}
                     controls
                     className="max-w-full max-h-[62vh] w-auto h-auto object-contain"
-                    // Touches on the native controls (scrubbing) must not
-                    // bubble to the photo zone's swipe handlers.
+                    // Control scrubbing must not resolve as gestures: the
+                    // touch handlers bail on video targets anyway, this
+                    // keeps React's synthetic handlers out of the way too.
                     onTouchStart={(e) => e.stopPropagation()}
                     onTouchEnd={(e) => e.stopPropagation()}
                   />
                 )}
 
-                {post.media_items && post.media_items.length > 1 && (
+                {!ghost && p.media_items && p.media_items.length > 1 && (
                   <>
                     {/* Media Navigation Buttons */}
                     <Button
@@ -333,12 +506,12 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
                     </Button>
                     {/* Media Indicators */}
                     <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex space-x-1 z-10">
-                      {post.media_items.map((_, idx) => (
+                      {p.media_items.map((_, idx) => (
                         <span
                           key={idx}
                           className={cn(
                             "h-2 w-2 rounded-full bg-white/50",
-                            idx === effectiveMediaIndex && "bg-white"
+                            idx === mediaIndex && "bg-white"
                           )}
                         />
                       ))}
@@ -346,7 +519,7 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
                   </>
                 )}
 
-                {currentImage && (
+                {!ghost && image && (
                   <Button
                     variant="ghost"
                     size="icon"
@@ -359,9 +532,7 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
               </>
             ) : (
               // No media but located: the map stands in for the photo
-              // (zone fixed at 40vh — the map is the stand-in, not the
-              // hero; the text gets the room a portrait photo would not)
-              post.coordinates && <MapComponent coordinates={post.coordinates} className="w-full h-full" zoom={12} />
+              p.coordinates && <MapComponent coordinates={p.coordinates} className="w-full h-[40vh]" zoom={12} />
             )}
           </div>
         )}
@@ -369,31 +540,118 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
         {/* Article text: title + scrollable message, minimap after the
             text when the post is both located and has media. */}
         <div
-          // Swipes reach the text zone only when it is the whole screen
-          // (text-only post): otherwise the photo zone above owns them,
-          // so scrolling the text never navigates.
-          onTouchStart={!showPhotoZone ? handleTouchStart : undefined}
-          onTouchEnd={!showPhotoZone ? handleTouchEnd : undefined}
-          className="flex-1 overflow-y-auto p-4"
+          ref={ghost ? undefined : textRef}
+          className={cn(
+            "flex-1 min-h-0 overflow-y-auto overscroll-contain p-4",
+            ghost && "pointer-events-none",
+          )}
         >
-          {post.title && (
-            <h3 className="text-2xl font-bold mb-2 text-foreground">{post.title}</h3>
+          {p.title && (
+            <h3 className="text-2xl font-bold mb-2 text-foreground">{p.title}</h3>
           )}
           <p className="text-lg text-foreground whitespace-pre-wrap mb-4 text-justify">
-            {post.message}
+            {p.message}
           </p>
-          {post.coordinates && hasMedia && (
+          {p.coordinates && hasMedia && (
             <div className="mb-4">
-              <MapComponent coordinates={post.coordinates} className="h-48 w-full" />
+              <MapComponent coordinates={p.coordinates} className="h-48 w-full" />
             </div>
           )}
         </div>
+      </>
+    );
+  };
+
+  const currentMedia = post.media_items?.[effectiveMediaIndex];
+  const currentImage = currentMedia?.type === "image" ? currentMedia : undefined;
+  const originalUrl = currentImage ? fullSizeUrl(currentImage) : "";
+
+  if (!isOpen) return null;
+
+  return (
+    <>
+      <div
+        ref={rootRef}
+        // touch-action pan-y: the text zone scrolls natively (momentum
+        // kept); horizontal swipes and slow pulls are ours to intercept.
+        className="fixed inset-0 z-50 bg-background overflow-hidden"
+        style={{ touchAction: "pan-y" }}
+      >
+        {/* Live layer: the current post. During a slide transition it
+            enters from the side opposite the pull direction. */}
+        <div
+          className={cn(
+            "absolute inset-0 flex flex-col",
+            slide && (slide.fingerDir > 0 ? "mav-in-bottom" : "mav-in-top"),
+          )}
+        >
+          {renderBody(post, false)}
+        </div>
+
+        {/* Ghost layer: the leaving post, sliding out in the pull
+            direction. Non-interactive, unmounted after SLIDE_MS. */}
+        {slide && (
+          <div
+            className={cn(
+              "absolute inset-0 z-10 flex flex-col bg-background pointer-events-none",
+              slide.fingerDir > 0 ? "mav-out-up" : "mav-out-down",
+            )}
+          >
+            {renderBody(slide.prevPost, true)}
+          </div>
+        )}
+
+        {/* Pull-to-navigate ring: fills with the pull (110 px), drifts
+            with the finger; full ring at release navigates. */}
+        {pull && (
+          <div
+            className="absolute z-20 pointer-events-none flex items-center justify-center"
+            style={{
+              left: "50%",
+              top: pull.dir > 0 ? "calc(100% - 90px)" : "70px",
+              width: 52,
+              height: 52,
+              transform: `translate(-50%, ${pull.travel}px)`,
+            }}
+          >
+            <svg
+              viewBox="0 0 52 52"
+              className="absolute inset-0 h-full w-full"
+              style={{ transform: "rotate(-90deg)" }}
+            >
+              <circle cx="26" cy="26" r={RING_RADIUS} fill="none" strokeWidth="4" className="stroke-border" />
+              <circle
+                cx="26" cy="26" r={RING_RADIUS} fill="none" strokeWidth="4" strokeLinecap="round"
+                className={pull.prog >= 1 ? "stroke-primary" : "stroke-primary/70"}
+                strokeDasharray={RING_CIRC}
+                strokeDashoffset={RING_CIRC * (1 - Math.min(pull.prog, 1))}
+              />
+            </svg>
+            {pull.dir > 0
+              ? <ChevronUp className="h-5 w-5 text-foreground" />
+              : <ChevronDown className="h-5 w-5 text-foreground" />}
+          </div>
+        )}
+        {pull && pull.prog >= 1 && (
+          <div
+            className="absolute z-20 pointer-events-none text-xs font-semibold text-muted-foreground bg-card border border-border rounded-full px-2.5 py-1"
+            style={{
+              left: "50%",
+              top: pull.dir > 0 ? "calc(100% - 150px)" : "132px",
+              transform: "translateX(-50%)",
+            }}
+          >
+            {pull.dir > 0
+              ? t("mobileArticleView.olderArticle")
+              : t("mobileArticleView.newerArticle")}
+          </div>
+        )}
       </div>
 
       {/* Photo zoom layer: mounted only while zoomed, so the original
-          URL is fetched only in this state. Sits above (and outside) the
-          gesture root on purpose — no swipe navigation here, the browser's
-          native pinch handles the image. */}
+          URL is fetched only in this state. Sits outside the gesture
+          root on purpose — no swipe navigation here, and the browser's
+          native pinch (default touch-action) handles the image. */}
       {isPhotoZoom && currentImage && (
         <div className="fixed inset-0 z-[60] bg-black flex items-center justify-center">
           <img

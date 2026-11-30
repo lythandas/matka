@@ -26,6 +26,9 @@ interface PostDetailDialogProps {
   onNext: () => void;
   onPrevious: () => void;
   journey: Journey | null;
+  /** Index delta (±1) toward a more recent post, for the mobile view's
+   *  pull-to-navigate (list order differs per page). @default -1 */
+  newerDirection?: 1 | -1;
 }
 
 const PostDetailDialog: React.FC<PostDetailDialogProps> = ({
@@ -37,6 +40,7 @@ const PostDetailDialog: React.FC<PostDetailDialogProps> = ({
   onNext,
   onPrevious,
   journey,
+  newerDirection = -1,
 }) => {
   const { t } = useTranslation();
   const currentLocale = getDateFnsLocale();
@@ -101,6 +105,7 @@ const PostDetailDialog: React.FC<PostDetailDialogProps> = ({
         onNext={onNext}
         onPrevious={onPrevious}
         journey={journey}
+        newerDirection={newerDirection}
       />
     );
   }

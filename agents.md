@@ -201,13 +201,39 @@ Rules that later changes must keep:
   programmatic close by the parent orphans the pushed entry (one dead
   back press later). The push is idempotent per open (ref-guarded —
   React StrictMode double-invokes effects in dev).
+- **Vertical navigation = pull-to-navigate ring (v1.7.0)**: a slow,
+  sustained vertical pull ANYWHERE on the view (photo or text — native
+  non-passive listeners on the root) fills a progress ring (threshold
+  110 px) that drifts with the finger; a full ring at release navigates.
+  Pull down = more recent article, pull up = older. A quick flick
+  (> 1 px/ms) scrolls the text instead — that IS the scroll/navigation
+  differentiation (no end-of-scroll arming anymore). The gesture is
+  stolen early via `preventDefault` once vertical+slow is established;
+  a stolen gesture that turns out to be a scroll is driven manually
+  (`textRef.scrollTop`). Bails on `video, .leaflet-container` targets,
+  multi-touch (pinch) and while a slide transition is running.
+  On commit: the old post renders as a ghost layer sliding out in the
+  pull direction (`mav-out-*` keyframes in globals.css) while the new
+  one enters from the opposite side (`mav-in-*`), 340 ms, then the
+  ghost unmounts. `newerDirection` prop (+1/-1 index delta toward a more
+  recent post) because list order differs per page: Index passes
+  `sortOrder === 'desc' ? -1 : 1`, public page keeps the default -1
+  (DESC from API). Prop is optional on PostDetailDialog and
+  MobileArticleView, default -1.
+- **Timeline scroll leak fixed**: `document.body.style.overflow =
+  "hidden"` while the view is open (restored on close) — the background
+  timeline can no longer be scrolled through the article. The text zone
+  also carries `overscroll-contain`.
 - Gestes (`src/utils/articleGestures.ts`, `resolveArticleSwipe`, unit-checked
   by `npm run check:gestures`): deltas = start − end, positive = finger
-  up/left = next; threshold 80 px, dominant axis, tie → vertical. Attached to
-  the photo zone (and the text zone only for text-only posts — the dialog
-  pattern), NOT the root: scrolling the text must never navigate articles.
-  Vertical = article next/previous, horizontal = photo next/previous.
-  Video touches `stopPropagation` so control scrubbing doesn't navigate.
+  up/left = next; threshold 80 px, dominant axis, tie → vertical.
+  Horizontal = photo next/previous (root gesture handlers, undecided
+  phase). Vertical article navigation now goes through the pull ring
+  above, NOT `resolveArticleSwipe` (which still resolves horizontal
+  photo swipes and keeps its vertical/article cases for the desktop
+  dialog).
+  Video touches bail out of the gesture handlers (and stopPropagation)
+  so control scrubbing doesn't navigate.
 - Media index resets on `[isOpen, post.id]` (a swipe swaps the post while
   open — index must not survive across posts).
 - Photo zoom = `isPhotoZoom` fixed inset-0 CSS layer (Maximize/Minimize button
@@ -216,9 +242,13 @@ Rules that later changes must keep:
   the dialog variant (w800/w1600). `fullSizeUrl` is duplicated as a private
   helper in MobileArticleView (it's private in PostMediaFrame) — consolidate
   into a `mediaUrls.ts` export before a third copy appears.
-- Known accepted trade-offs (same as the dialog): pan-dragging the map
-  stand-in can resolve as a swipe; a long text-only article's scroll can
-  trigger article navigation (text zone carries the handlers there).
+- Known accepted trade-offs: pan-dragging the map stand-in bails out of
+  gestures (leaflet) but a pan ending outside the map can resolve as a
+  photo swipe; a flick that begins slow gets stolen and scrolls at
+  finger speed only (no momentum) — release and flick again to regain
+  native scrolling.
 - Mockup: `docs/mockups/mobile-article-view.html` (options A/B/C, real local
-  data). Spec: `docs/superpowers/specs/2026-11-30-mobile-article-view-design.md`,
+  data) and `docs/mockups/mobile-nav-mechanism.html` (the pull-ring
+  mechanism, option A retained). Spec:
+  `docs/superpowers/specs/2026-11-30-mobile-article-view-design.md`,
   plan: `docs/superpowers/plans/2026-11-30-mobile-article-view.md`.

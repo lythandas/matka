@@ -669,6 +669,7 @@ const Index = () => {
           onNext={handleNextPost}
           onPrevious={handlePreviousPost}
           journey={selectedJourney}
+          newerDirection={sortOrder === 'desc' ? -1 : 1}
         />
       )}
 
