@@ -17,6 +17,7 @@
     "surname": "Surname",
     "language": "Language",
     "theme": "Theme",
+    "hasLocation": "This post has a location",
     "backToJourneys": "Back to Journeys",
     "noUsersFound": "No users found.",
     "search": "Search",

@@ -17,6 +17,7 @@
     "surname": "Apellido",
     "language": "Idioma",
     "theme": "Tema",
+    "hasLocation": "Esta publicación tiene ubicación",
     "backToJourneys": "Volver a los viajes",
     "noUsersFound": "No se encontraron usuarios.",
     "search": "Buscar",

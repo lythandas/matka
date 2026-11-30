@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { getAvatarInitials } from '@/lib/utils';
 import { Post, JourneyCollaborator } from '@/types'; // Import JourneyCollaborator
-import { Compass } from 'lucide-react'; // Import the Compass icon
+import { Compass, MapPin } from 'lucide-react'; // Import the Compass icon
 import { useTranslation } from 'react-i18next'; // Import useTranslation
 import { getDateFnsLocale } from '@/utils/date-locales'; // Import the locale utility
 import { format } from 'date-fns'; // Import format for date formatting
@@ -148,7 +148,14 @@ const GridPostCard: React.FC<GridPostCardProps> = ({
             </Avatar>
             <div>
               <span>{displayName}</span>
-              <p className="text-xs font-normal text-foreground/80">{formattedDate}</p>
+              <p className="text-xs font-normal text-foreground/80 flex items-center gap-1">
+                {formattedDate}
+                {post.coordinates && (
+                  <span title={t('common.hasLocation')} className="inline-flex">
+                    <MapPin className="h-3.5 w-3.5 shrink-0" aria-label={t('common.hasLocation')} />
+                  </span>
+                )}
+              </p>
             </div>
           </div>
         </div>

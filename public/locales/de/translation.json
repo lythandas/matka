@@ -17,6 +17,7 @@
     "surname": "Nachname",
     "language": "Sprache",
     "theme": "Thema",
+    "hasLocation": "Dieser Beitrag hat einen Standort",
     "backToJourneys": "Zurück zu den Reisen",
     "noUsersFound": "Keine Benutzer gefunden.",
     "search": "Suchen",

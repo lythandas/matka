@@ -17,6 +17,7 @@
     "surname": "Nom de famille",
     "language": "Langue",
     "theme": "Thème",
+    "hasLocation": "Ce post a une localisation",
     "backToJourneys": "Retour aux voyages",
     "noUsersFound": "Aucun utilisateur trouvé.",
     "search": "Rechercher",

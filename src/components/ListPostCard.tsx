@@ -6,7 +6,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { getAvatarInitials } from '@/lib/utils';
 import { Post, JourneyCollaborator } from '@/types'; // Import JourneyCollaborator
 import { format } from 'date-fns'; // Ensure format is imported
-import { Compass } from 'lucide-react';
+import { Compass, MapPin } from 'lucide-react';
 import MapComponent from './MapComponent';
 import { useTranslation } from 'react-i18next';
 import { getDateFnsLocale } from '@/utils/date-locales';
@@ -82,8 +82,13 @@ const ListPostCard: React.FC<ListPostCardProps> = ({
             <p className="font-semibold text-foreground">
               {displayName}
             </p>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground flex items-center gap-1">
               {format(new Date(post.created_at), 'PPP p', { locale: currentLocale })}
+              {post.coordinates && (
+                <span title={t('common.hasLocation')} className="inline-flex">
+                  <MapPin className="h-4 w-4 shrink-0" aria-label={t('common.hasLocation')} />
+                </span>
+              )}
             </p>
           </div>
         </div>
