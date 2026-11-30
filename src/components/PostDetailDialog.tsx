@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { getDateFnsLocale } from '@/utils/date-locales';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { thumbnailUrl, currentDialogThumbWidth } from '@/utils/mediaUrls';
+import MobileArticleView from './MobileArticleView';
 
 interface PostDetailDialogProps {
   post: Post;
@@ -85,6 +86,24 @@ const PostDetailDialog: React.FC<PostDetailDialogProps> = ({
       document.removeEventListener('fullscreenchange', handleFullScreenChange);
     };
   }, []);
+
+  // Mobile: the whole render is delegated to the fullscreen article view
+  // (photo-first layout, touch gestures). Returned after every hook above so
+  // no hook becomes conditional. Desktop keeps the dialog below untouched.
+  if (isMobile) {
+    return (
+      <MobileArticleView
+        post={post}
+        isOpen={isOpen}
+        onClose={onClose}
+        currentIndex={currentIndex}
+        totalPosts={totalPosts}
+        onNext={onNext}
+        onPrevious={onPrevious}
+        journey={journey}
+      />
+    );
+  }
 
   const handleNextMedia = () => {
     if (post.media_items && post.media_items.length > 0) {
