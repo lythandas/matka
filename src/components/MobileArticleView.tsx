@@ -47,9 +47,11 @@ function fullSizeUrl(image: ImageInfo): string {
 
 /**
  * Fullscreen mobile article view (photo-first, Google-Photos style):
- * a fixed photo zone on top, the article text scrolling below, swipes
- * navigating photos (horizontal) and articles (vertical). No fullscreen
- * API and no history entry — closing goes through the ✕ button only.
+ * an aspect-adaptive photo zone on top (portrait capped at 62vh,
+ * landscape only as tall as its natural height — no letterboxing),
+ * the article text scrolling below, swipes navigating photos
+ * (horizontal) and articles (vertical). No fullscreen API; the Android
+ * back button and the ✕ both close it, via a pushed history entry.
  */
 const MobileArticleView: React.FC<MobileArticleViewProps> = ({
   post,
@@ -68,6 +70,11 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
   const [isPhotoZoom, setIsPhotoZoom] = useState(false);
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
+  // True while a history entry pushed by this view is still unconsumed:
+  // the ✕ must go through history.back() (consuming the entry, the
+  // popstate listener then closes the view) instead of calling onClose
+  // directly, or the entry would stay orphaned behind the app.
+  const pushedHistoryRef = useRef(false);
 
   useEffect(() => {
     // Reset media index and zoom state when the view opens/closes, and
@@ -77,6 +84,50 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
     setCurrentMediaIndex(0);
     setIsPhotoZoom(false);
   }, [isOpen, post.id]);
+
+  useEffect(() => {
+    // Android back button support: on open, push one history entry and
+    // close the view when it is popped. Pushed ONLY on open — swiping to
+    // another post keeps the view open (same entry) and must not stack
+    // new ones. Known accepted: back while the photo zoom layer is open
+    // closes the whole view (the zoom is a plain CSS layer, not a
+    // history step), and a programmatic close by the parent leaves the
+    // pushed entry orphaned (one dead back press later).
+    if (!isOpen) return;
+    // Idempotent per open: React StrictMode double-invokes effects in
+    // dev (run → cleanup → run on the same instance, refs retained) —
+    // without the guard each open would stack two entries and leave one
+    // orphaned (a dead back press).
+    if (!pushedHistoryRef.current) {
+      window.history.pushState({ matkaArticleView: true }, "");
+      pushedHistoryRef.current = true;
+    }
+    const handlePopState = () => {
+      pushedHistoryRef.current = false;
+      onClose();
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+    };
+    // onClose is deliberately excluded: its identity changes on every
+    // parent render (Index/PublicJourneyPage pass a fresh closure), and
+    // re-running this effect while open would push extra entries.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+
+  /**
+   * ✕ button: consume the pushed history entry (history.back()) when we
+   * pushed one — the popstate listener then performs the single onClose —
+   * and fall back to a direct onClose when we didn't.
+   */
+  const handleCloseFromButton = () => {
+    if (pushedHistoryRef.current) {
+      window.history.back();
+    } else {
+      onClose();
+    }
+  };
 
   const handleNextMedia = () => {
     if (post.media_items && post.media_items.length > 0) {
@@ -191,7 +242,7 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
           <Button
             variant="ghost"
             size="icon"
-            onClick={onClose}
+            onClick={handleCloseFromButton}
             className="flex-none"
           >
             <X className="h-5 w-5" />
@@ -206,7 +257,15 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
             // swipe. Same scoping as PostDetailDialog's touch handling.
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
-            className="relative flex-none h-[62vh] bg-black flex items-center justify-center overflow-hidden"
+            className={cn(
+              // Height follows the media: no fixed height here — the img/
+              // video caps itself at 62vh (max-h-[62vh] w-auto h-auto
+              // object-contain), so a landscape photo only takes its
+              // natural height and the text below gets the room back.
+              // The map stand-in (no media) is the one fixed case: 40vh.
+              "relative flex-none bg-black flex items-center justify-center overflow-hidden",
+              !hasMedia && "h-[40vh]",
+            )}
           >
             {hasMedia ? (
               <>
@@ -218,7 +277,7 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
                     // file.
                     src={displaySrc}
                     alt={post.title || t("common.postImage")}
-                    className="max-w-full max-h-full object-contain"
+                    className="max-w-full max-h-[62vh] w-auto h-auto object-contain"
                     onError={(e) => {
                       // Failed variant: retry the original before giving up
                       // on the placeholder (attribute read back: element.src
@@ -245,7 +304,7 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
                   <video
                     src={currentMedia.url}
                     controls
-                    className="max-w-full max-h-full object-contain"
+                    className="max-w-full max-h-[62vh] w-auto h-auto object-contain"
                     // Touches on the native controls (scrubbing) must not
                     // bubble to the photo zone's swipe handlers.
                     onTouchStart={(e) => e.stopPropagation()}
@@ -300,6 +359,8 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
               </>
             ) : (
               // No media but located: the map stands in for the photo
+              // (zone fixed at 40vh — the map is the stand-in, not the
+              // hero; the text gets the room a portrait photo would not)
               post.coordinates && <MapComponent coordinates={post.coordinates} className="w-full h-full" zoom={12} />
             )}
           </div>

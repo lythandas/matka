@@ -174,10 +174,33 @@ Rules that later changes must keep:
   `fullscreenchange` effect; keep new hooks ABOVE that return). Desktop path
   untouched. Parents (Index, PublicJourneyPage) unchanged — same 8 props.
 - `MobileArticleView` = fullscreen photo-first view: header (avatar/date +
-  MapPin icon if localized, no label), photo zone `h-[62vh]` object-contain
-  (never cropped) with chevrons + dots, text scrollable below, minimap below
-  the text when the post has media AND coordinates; no media + coordinates →
-  map fills the photo zone; text-only → no photo zone at all.
+  MapPin icon if localized, no label), **aspect-adaptive photo zone** (no
+  fixed height: the img/video carries `max-h-[62vh] w-auto h-auto
+  object-contain`, so a portrait photo caps at 62vh and a landscape one
+  takes only its natural height — no black letterbox bars, the text zone
+  gets the room back; zone height changing between swiped photos is
+  accepted), chevrons + dots (absolutely positioned, self-adapting),
+  text scrollable below, minimap below the text when the post has media
+  AND coordinates; no media + coordinates → map stands in for the photo
+  in a fixed `h-[40vh]` zone (map is the stand-in, not the hero);
+  text-only → no photo zone at all.
+- **Tap-to-open (Index.tsx `handlePostClick`)**: mobile keeps the
+  jump-to-post behavior (switch to list + scroll + highlight) ONLY from
+  the grid view; from any other view (feed/list, map) a tap opens the
+  article view exactly like desktop (`selectedPostForDetail` +
+  `selectedPostIndex` + `isDetailDialogOpen`). Before v1.6.1 the mobile
+  detail dialog was unreachable from the authenticated app.
+- **Android back button**: on open the view pushes one history entry
+  (`history.pushState({ matkaArticleView: true })`) and a `popstate`
+  listener closes it — back press = close. Pushed only on open, never on
+  swipe-to-another-post. The ✕ consumes the entry via
+  `window.history.back()` (the popstate listener performs the single
+  close) when one was pushed (`pushedHistoryRef`), direct `onClose`
+  otherwise. Known accepted: back while the photo zoom is open closes
+  the whole view (zoom is a plain CSS layer, not a history step); a
+  programmatic close by the parent orphans the pushed entry (one dead
+  back press later). The push is idempotent per open (ref-guarded —
+  React StrictMode double-invokes effects in dev).
 - Gestes (`src/utils/articleGestures.ts`, `resolveArticleSwipe`, unit-checked
   by `npm run check:gestures`): deltas = start − end, positive = finger
   up/left = next; threshold 80 px, dominant axis, tie → vertical. Attached to

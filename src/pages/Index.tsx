@@ -231,17 +231,18 @@ const Index = () => {
   };
 
   const handlePostClick = useCallback((post: Post, index: number) => {
-    console.log(`[Index.tsx] handlePostClick called for post ID: ${post.id}, index: ${index}, isMobile: ${isMobile}`);
-    if (isMobile) {
+    // Mobile: the grid keeps the jump-to-post metaphor (switch to list
+    // + scroll + highlight); from any other view (feed/list, map) a tap
+    // opens the article view, same as desktop.
+    if (isMobile && viewMode === 'grid') {
       setViewMode('list'); // Switch to list view
       setPostIdToScrollTo(post.id); // Set post to scroll to
     } else {
       setSelectedPostForDetail(post);
       setSelectedPostIndex(index);
       setIsDetailDialogOpen(true);
-      console.log(`[Index.tsx] isDetailDialogOpen set to true. selectedPostForDetail:`, post);
     }
-  }, [isMobile]);
+  }, [isMobile, viewMode]);
 
   const handleNextPost = () => {
     if (selectedPostIndex !== null && selectedPostIndex < posts.length - 1) {
