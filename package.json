@@ -12,7 +12,8 @@
     "start": "npm run preview",
     "check:layout": "esbuild src/utils/mediaLayout.ts --format=esm --outfile=node_modules/.cache/media-layout.mjs --log-level=error && node scripts/check-media-layout.mjs",
     "check:dates": "esbuild src/utils/postDates.ts --format=esm --outfile=node_modules/.cache/post-dates.mjs --log-level=error && node scripts/check-post-dates.mjs",
-    "check:thumbs": "esbuild src/utils/mediaUrls.ts --format=esm --outfile=node_modules/.cache/thumb-urls.mjs --log-level=error && node scripts/check-thumb-urls.mjs"
+    "check:thumbs": "esbuild src/utils/mediaUrls.ts --format=esm --outfile=node_modules/.cache/thumb-urls.mjs --log-level=error && node scripts/check-thumb-urls.mjs",
+    "check:gestures": "esbuild src/utils/articleGestures.ts --format=esm --outfile=node_modules/.cache/article-gestures.mjs --log-level=error && node scripts/check-article-gestures.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.0",
