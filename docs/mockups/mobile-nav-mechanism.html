@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matka — navigation article mobile : propositions de mécanisme</title>
+<style>
+  :root {
+    --bg: #fafafa; --fg: #18181b; --muted: #71717a; --border: #e4e4e7;
+    --primary: #6366f1; --primary-fg: #ffffff; --card: #ffffff;
+    --ring-track: #d4d4d8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #edeef2; color: var(--fg);
+    padding: 32px 24px; display: flex; flex-direction: column; align-items: center;
+    gap: 28px;
+  }
+  h1 { font-size: 20px; }
+  .sub { color: var(--muted); font-size: 13px; max-width: 900px; text-align: center; }
+  .row { display: flex; gap: 40px; flex-wrap: wrap; justify-content: center; }
+  .opt { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .opt h2 { font-size: 15px; }
+  .opt .tag { font-size: 11px; color: var(--muted); }
+  .caption { font-size: 12.5px; color: var(--muted); max-width: 340px; line-height: 1.5; }
+  .caption b { color: var(--fg); }
+
+  .phone {
+    width: 340px; height: 720px; border-radius: 36px; border: 8px solid #1c1c1e;
+    overflow: hidden; position: relative; background: var(--bg);
+    box-shadow: 0 18px 40px rgba(0,0,0,.18); touch-action: pan-y; user-select: none;
+  }
+  .bgfeed { position: absolute; inset: 0; padding: 60px 14px; display: flex; flex-direction: column; gap: 12px; }
+  .bgcard { background: #f1f1f4; border-radius: 12px; height: 88px; }
+  .bgnote {
+    position: absolute; bottom: 10px; left: 0; right: 0; text-align: center;
+    font-size: 10px; color: #a1a1aa; z-index: 0;
+  }
+
+  .article {
+    position: absolute; inset: 0; background: var(--bg); z-index: 2;
+    display: flex; flex-direction: column;
+    transition: transform .28s cubic-bezier(.22,.9,.3,1), opacity .28s;
+  }
+  .article.leaving-up { transform: translateY(-105%); opacity: .6; }
+  .article.leaving-down { transform: translateY(105%); opacity: .6; }
+
+  .aheader { display: flex; align-items: center; gap: 10px; padding: 14px 16px 8px; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--primary); color: var(--primary-fg);
+    display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; }
+  .aheader .who { font-size: 13px; font-weight: 600; }
+  .aheader .when { font-size: 11px; color: var(--muted); }
+  .aheader .close { margin-left: auto; font-size: 16px; color: var(--muted); padding: 4px 10px; }
+
+  .photozone {
+    position: relative; flex: none; background: #000; display: flex;
+    align-items: center; justify-content: center; overflow: hidden; touch-action: none;
+  }
+  .photozone img { max-width: 100%; max-height: 300px; width: auto; height: auto; object-fit: contain; display: block; }
+  .counter { position: absolute; top: 8px; right: 12px; font-size: 10px; color: rgba(255,255,255,.75); }
+
+  .textzone { flex: 1; overflow-y: auto; padding: 14px 16px 20px; overscroll-behavior: contain; }
+  .textzone h3 { font-size: 18px; margin-bottom: 8px; }
+  .textzone p { font-size: 14px; line-height: 1.6; color: #3f3f46; white-space: pre-line; text-align: justify; }
+
+  /* ---- Progress ring ---- */
+  .ring {
+    position: absolute; width: 52px; height: 52px; z-index: 10;
+    display: none; align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+  .ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+  .ring .track { stroke: var(--ring-track); }
+  .ring .prog { stroke: var(--primary); transition: stroke .15s; }
+  .ring .arrow { font-size: 17px; color: var(--fg); z-index: 1; }
+  .ring.full .prog { stroke: #16a34a; }
+  .ring.full .arrow { color: #16a34a; }
+  .ringlabel {
+    position: absolute; z-index: 10; display: none; pointer-events: none;
+    font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap;
+    background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px;
+  }
+
+  .hint {
+    position: absolute; left: 0; right: 0; bottom: 8px; text-align: center;
+    font-size: 10.5px; color: var(--muted); z-index: 5; pointer-events: none;
+  }
+  code { background: #e9e9ef; padding: 1px 5px; border-radius: 4px; font-size: 11px; }
+</style>
+</head>
+<body>
+
+<h1>Navigation entre articles — trois mécanismes</h1>
+<p class="sub">
+  Répond au problème « le swipe vertical navigue alors que je veux juste scroller » : un cercle de progression
+  doit être rempli pour changer d'article. Glisse (souris ou doigt) dans les téléphones — chaque proposition est
+  interactive avec les vraies photos de la stack locale. En arrière-plan : la timeline, qui ne doit jamais défiler.
+</p>
+
+<div class="row">
+
+  <!-- ══════════════ OPTION A ══════════════ -->
+  <div class="opt">
+    <h2>A — Traction en bout de scroll <span class="tag">(à la Gmail)</span></h2>
+    <div class="phone" id="phoneA">
+      <div class="bgfeed">
+        <div class="bgcard"></div><div class="bgcard"></div><div class="bgcard"></div>
+        <div class="bgcard"></div><div class="bgcard"></div><div class="bgcard"></div>
+        <div class="bgnote">timeline en arrière-plan — immobile</div>
+      </div>
+      <div class="article" id="artA">
+        <div class="aheader">
+          <div class="avatar">LS</div>
+          <div><div class="who">Lucas Saintier</div><div class="when">12 octobre 2026</div></div>
+          <div class="close">✕</div>
+        </div>
+        <div class="photozone" id="photoA">
+          <img id="imgA" src="http://localhost:8080/thumbs/386df7b9-f56d-47bb-b24f-6f8a8fcc004a-original.jpg.w400.webp" alt="">
+          <span class="counter" id="cntA">2 / 3</span>
+        </div>
+        <div class="textzone" id="textA">
+          <h3 id="titleA"></h3>
+          <p id="msgA"></p>
+        </div>
+      </div>
+      <div class="ring" id="ringA">
+        <svg viewBox="0 0 52 52"><circle class="track" cx="26" cy="26" r="22" fill="none" stroke-width="4"/>
+        <circle class="prog" cx="26" cy="26" r="22" fill="none" stroke-width="4" stroke-linecap="round"/></svg>
+        <span class="arrow" id="arrowA">↑</span>
+      </div>
+      <div class="ringlabel" id="labelA">Continuer pour changer d'article</div>
+      <div class="hint" id="hintA">scrolle le texte jusqu'en bas, puis continue à tirer</div>
+    </div>
+    <p class="caption">
+      <b>La navigation ne s'arme qu'en bout de scroll</b> : tirer vers le haut en bas de texte → cercle en bas ;
+      tirer vers le bas en haut de texte → article précédent. La photo (qui ne scrolle pas) arme directement le cercle.
+      Article court sans scroll → les deux bouts sont atteints d'office. La zone texte passe en
+      <code>overscroll-behavior: contain</code> : plus jamais de fuite sur la timeline (le bug remonté).
+      <b>Le conflit scroll/navigation disparaît par construction.</b>
+    </p>
+  </div>
+
+  <!-- ══════════════ OPTION B ══════════════ -->
+  <div class="opt">
+    <h2>B — Cercle flottant sous le doigt <span class="tag">(zone photo)</span></h2>
+    <div class="phone" id="phoneB">
+      <div class="bgfeed">
+        <div class="bgcard"></div><div class="bgcard"></div><div class="bgcard"></div>
+        <div class="bgcard"></div><div class="bgcard"></div><div class="bgcard"></div>
+        <div class="bgnote">timeline en arrière-plan — immobile</div>
+      </div>
+      <div class="article" id="artB">
+        <div class="aheader">
+          <div class="avatar">LS</div>
+          <div><div class="who">Lucas Saintier</div><div class="when">3 septembre 2026</div></div>
+          <div class="close">✕</div>
+        </div>
+        <div class="photozone" id="photoB">
+          <img id="imgB" src="http://localhost:8080/thumbs/130a243f-32df-4325-b54a-c6520ab5620c-original.jpg.w400.webp" alt="">
+          <span class="counter" id="cntB">2 / 3</span>
+        </div>
+        <div class="textzone" id="textB">
+          <h3 id="titleB"></h3>
+          <p id="msgB"></p>
+        </div>
+      </div>
+      <div class="ring" id="ringB">
+        <svg viewBox="0 0 52 52"><circle class="track" cx="26" cy="26" r="22" fill=" none" stroke-width="4"/>
+        <circle class="prog" cx="26" cy="26" r="22" fill="none" stroke-width="4" stroke-linecap="round"/></svg>
+        <span class="arrow" id="arrowB">↑</span>
+      </div>
+      <div class="hint" id="hintB">glisse vers le haut ou le bas SUR LA PHOTO</div>
+    </div>
+    <p class="caption">
+      <b>Le geste actuel, enrichi d'un retour visuel</b> : le drag vertical n'existe que sur la zone photo ;
+      un cercle apparaît à l'endroit du doigt et se remplit avec la distance. Cercle plein au relâcher → on navigue ;
+      incomplet → rebond, rien ne se passe. La zone texte reste du scroll pur (avec <code>overscroll-contain</code>
+      pour la timeline). <b>Le plus proche de ce qui existe déjà</b>, mais navigation impossible depuis le texte.
+    </p>
+  </div>
+
+  <!-- ══════════════ OPTION C ══════════════ -->
+  <div class="opt">
+    <h2>C — Article qui glisse + aperçu du suivant <span class="tag">(peek)</span></h2>
+    <div class="phone" id="phoneC">
+      <div class="bgfeed">
+        <div class="bgcard"></div><div class="bgcard"></div><div class="bgcard"></div>
+        <div class="bgcard"></div><div class="bgcard"></div><div class="bgcard"></div>
+        <div class="bgnote">timeline en arrière-plan — immobile</div>
+      </div>
+      <div class="article next" id="artCnext" style="transform: translateY(100%); z-index: 1;">
+        <div class="aheader"><div class="avatar">LS</div>
+          <div><div class="who">Lucas Saintier</div><div class="when">article suivant</div></div></div>
+        <div class="photozone"><img src="http://localhost:8080/thumbs/a86cd4a3-41a2-40c2-a765-f10c1aa38b5d-original.jpg.w400.webp" alt=""></div>
+      </div>
+      <div class="article" id="artC">
+        <div class="aheader">
+          <div class="avatar">LS</div>
+          <div><div class="who">Lucas Saintier</div><div class="when">21 août 2026</div></div>
+          <div class="close">✕</div>
+        </div>
+        <div class="photozone" id="photoC">
+          <img id="imgC" src="http://localhost:8080/thumbs/4d5614ab-1855-4dac-9360-e6ace3d62d84-original.jpg.w400.webp" alt="">
+          <span class="counter" id="cntC">2 / 3</span>
+        </div>
+        <div class="textzone" id="textC">
+          <h3 id="titleC"></h3>
+          <p id="msgC"></p>
+        </div>
+      </div>
+      <div class="ring" id="ringC" style="right: 14px; top: 45%;">
+        <svg viewBox="0 0 52 52"><circle class="track" cx="26" cy="26" r="22" fill="none" stroke-width="4"/>
+        <circle class="prog" cx="26" cy="26" r="22" fill="none" stroke-width="4" stroke-linecap="round"/></svg>
+        <span class="arrow" id="arrowC">↑</span>
+      </div>
+      <div class="hint" id="hintC">glisse vers le haut sur la photo : l'article suivant se dévoile</div>
+    </div>
+    <p class="caption">
+      <b>L'article entier suit le doigt</b> et révèle le suivant en dessous (effetiOS « back ») ; un cercle sur le
+      bord se remplit, plein = le relâcher valide le changement, sinon l'article se rabat. Navigation depuis la
+      zone photo uniquement (même arbitrage scroll que B). <b>Le plus spectaculaire, le plus lourd à coder</b>
+      (double rendu, animation de rebord, préchargement du suivant).
+    </p>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var THRESHOLD = 110;      // px de drag pour un cercle plein
+  var CIRC = 2 * Math.PI * 22;
+
+  var posts = {
+    A: [
+      { img: "http://localhost:8080/thumbs/386df7b9-f56d-47bb-b24f-6f8a8fcc004a-original.jpg.w400.webp",
+        title: "Lac de Garde", msg: "Premier soir au bord du lac.\n\nLe vent tombe en fin d'après-midi et l'eau devient un miroir parfait — on comprend soudain pourquoi les locaux sortent leurs chaises à cette heure. On a posé la tente à l'ombre des pins, à dix minutes du rivage.\n\nDemain : la rive est en boucle, il paraît que la lumière du matin transforme le sentier en chose irréelle.\n\nOn a prévu le petit-déjeuner sur la plage, au lever du jour, avant la chaleur. Reste à espérer que le camping restera aussi calme cette nuit — le voisin allemand a déjà monté sa guitare." },
+      { img: "http://localhost:8080/thumbs/f1a4445e-98bb-4ab4-ab76-f26a2ca9f436-original.jpg.w400.webp",
+        title: "Montée du col", msg: "Quatre heures de dénivelé.\n\nLe sentier serpente d'abord dans la forêt, puis plus rien que la pierre et les myrtilliers. En haut, la vue porte jusqu'à la vallée d'hier — le lac est un éclat de métal tout en bas.\n\nTexte volontairement court : avec peu de contenu, la zone de texte n'a pas de scroll possible, donc les deux extrémités sont « atteintes » d'office et la traction arme le cercle immédiatement." },
+      { img: "http://localhost:8080/thumbs/d851be34-975b-413f-ae44-1bfe6cea662d-original.jpg.w400.webp",
+        title: "Descente", msg: "Retour par le versant nord.\n\nBeaucoup plus raide que la montée, mais ombragé. On croise des bergers et leurs chiens — énormes, indifférents. Arrivée au village pour l'apéro, douches chaudes au gîte, lessive en cascade.\n\nTroisième article de la démonstration : on boucle la boucle, on peut revenir au premier en tirant vers le bas depuis le haut du texte." }
+    ],
+    B: [
+      { img: "http://localhost:8080/thumbs/130a243f-32df-4325-b54a-c6520ab5620c-original.jpg.w400.webp",
+        title: "Port de Gênes", msg: "Escaliers, partout.\n\nLa ville monte à pic au-dessus du port, chaque ruelle est un escalier, chaque palier une terrasse avec vue sur les ferries. On a laissé la voiture très loin en bas — bonne décision, au rétrospectif.\n\nGlisse vers le haut ou le bas directement sur la photo : le cercle suit ton doigt. Relâche avant la fin : rebond, rien ne se passe." },
+      { img: "http://localhost:8080/thumbs/a86cd4a3-41a2-40c2-a765-f10c1aa38b5d-original.jpg.w400.webp",
+        title: "Focaccia", msg: "La vraie, l'originale.\n\nTrouvée par hasard dans un fournil sans enseigne, à 8 h du matin, encore tiède. Le cliché touristique existe pour une fois à la hauteur de sa réputation." },
+      { img: "http://localhost:8080/thumbs/711dd741-c719-4ba3-8ce8-18bca7f23c0a-original.jpg.w400.webp",
+        title: "Boccadasse", msg: "L'ancien village de pêcheurs absorbé par la ville.\n\nMaisons pastel, barques échouées, un rond de maisons autour d'une plage de galets. On y boit un dernier verre en regardant le soleil descend sur l'Appenin." }
+    ],
+    C: [
+      { img: "http://localhost:8080/thumbs/4d5614ab-1855-4dac-9360-e6ace3d62d84-original.jpg.w400.webp",
+        title: "Route des crêtes", msg: "Deux heures de lacets.\n\nLe pare-brise sert de cadre à un panorama permanent ; on s'arrête tous les dix kilomètres parce que « celui-là est encore mieux que le précédent ». Le suivant se dévoile quand tu glisses la photo vers le haut." },
+      { img: "http://localhost:8080/thumbs/a86cd4a3-41a2-40c2-a765-f10c1aa38b5d-original.jpg.w400.webp",
+        title: "Au sommet", msg: "Chaud, sec, immense.\n\nLe vent d'altitude siffle entre les pierres. Il fait quinze degrés de moins qu'en bas — les vestires ressortent." },
+      { img: "http://localhost:8080/thumbs/f1a4445e-98bb-4ab4-ab76-f26a2ca9f436-original.jpg.w400.webp",
+        title: "Redescente", msg: "Freins chauds.\n\nLa descente par le versant sud, plus raide et plus sec. On croise un troupeau de chamois juste avant le premier virage en épingle." }
+    ]
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function setProgress(ring, prog) {
+    var c = ring.querySelector(".prog");
+    c.style.strokeDasharray = CIRC;
+    c.style.strokeDashoffset = CIRC * (1 - Math.min(1, Math.max(0, prog)));
+    if (prog >= 1) ring.classList.add("full"); else ring.classList.remove("full");
+  }
+  function renderPost(k, i) {
+    $("img" + k).src = posts[k][i].img;
+    $("title" + k).textContent = posts[k][i].title;
+    $("msg" + k).textContent = posts[k][i].msg;
+    $("cnt" + k).textContent = (i + 1) + " / " + posts[k].length;
+  }
+  var idx = { A: 0, B: 0, C: 0 };
+  ["A", "B", "C"].forEach(function (k) { renderPost(k, idx[k]); });
+
+  function navigate(k, dir) {
+    var art = $("art" + k);
+    var cls = dir > 0 ? "leaving-up" : "leaving-down";
+    art.classList.add(cls);
+    setTimeout(function () {
+      idx[k] = (idx[k] + dir + posts[k].length) % posts[k].length;
+      renderPost(k, idx[k]);
+      var tz = $("text" + k); if (tz) tz.scrollTop = 0;
+      art.classList.remove(cls);
+    }, 280);
+  }
+
+  /* ---------- OPTION A : traction en bout de scroll ---------- */
+  (function () {
+    var phone = $("phoneA"), ring = $("ringA"), label = $("labelA"),
+        text = $("textA"), photo = $("photoA"), art = $("artA");
+    var startY = null, armed = null, prog = 0;   // armed: "next" | "prev"
+    function atBottom() { return text.scrollHeight - text.scrollTop - text.clientHeight < 2; }
+    function atTop() { return text.scrollTop < 2; }
+
+    function begin(y, fromPhoto) {
+      startY = y; prog = 0; armed = null;
+      if (fromPhoto || text.scrollHeight <= text.clientHeight + 2) {
+        armed = "photo";   // draggable dans les deux sens
+      } else if (atBottom()) armed = "next";
+      else if (atTop()) armed = "prev";
+    }
+    function move(y) {
+      if (startY === null || !armed) return;
+      var dy = startY - y;                    // positif = doigt vers le haut
+      var dir = 0;
+      if (armed === "photo") dir = dy >= 0 ? 1 : -1;
+      else if (armed === "next") dir = dy > 0 ? 1 : 0;
+      else if (armed === "prev") dir = dy < 0 ? -1 : 0;
+      if (dir === 0) { hide(); return; }
+      prog = Math.abs(dy) / THRESHOLD;
+      // déformation élastique du contenu
+      text.style.transform = "translateY(" + (-Math.min(Math.abs(dy), 60) * 0.25 * dir) + "px)";
+      showRing(dir, y);
+    }
+    function showRing(dir, y) {
+      var pr = phone.getBoundingClientRect();
+      ring.style.display = "flex";
+      ring.style.left = (pr.width / 2 - 26) + "px";
+      ring.style.top = (dir > 0 ? pr.height - 90 : 70) + "px";
+      $("arrowA").textContent = dir > 0 ? "↑" : "↓";
+      setProgress(ring, prog);
+      label.style.display = prog >= 1 ? "block" : "none";
+      label.textContent = prog >= 1 ? (dir > 0 ? "Article suivant" : "Article précédent") : "Continuer…";
+      if (prog >= 1) {
+        label.style.left = (pr.width / 2 - 70) + "px";
+        label.style.top = (dir > 0 ? pr.height - 145 : 130) + "px";
+      }
+    }
+    function hide() {
+      ring.style.display = "none"; label.style.display = "none";
+      text.style.transform = ""; prog = 0;
+    }
+    function end() {
+      if (startY === null) return;
+      var wasEngaged = armed !== null && ring.style.display !== "none";
+      var dir = $("arrowA").textContent === "↑" ? 1 : -1;
+      startY = null; armed = null;
+      var go = prog >= 1;
+      hide();
+      if (go && wasEngaged) navigate("A", dir);
+    }
+    photo.addEventListener("pointerdown", function (e) { begin(e.clientY, true); try { e.target.setPointerCapture(e.pointerId); } catch (err) {} e.preventDefault(); });
+    text.addEventListener("pointerdown", function (e) { begin(e.clientY, false); try { e.target.setPointerCapture(e.pointerId); } catch (err) {} });
+    [photo, text].forEach(function (z) {
+      z.addEventListener("pointermove", function (e) { if (startY !== null) { move(e.clientY); e.preventDefault(); } });
+      z.addEventListener("pointerup", end);
+      z.addEventListener("pointercancel", end);
+    });
+  })();
+
+  /* ---------- OPTION B : cercle flottant sous le doigt ---------- */
+  (function () {
+    var phone = $("phoneB"), ring = $("ringB"), photo = $("photoB");
+    var startY = null, prog = 0;
+    photo.addEventListener("pointerdown", function (e) {
+      startY = e.clientY; prog = 0;
+      try { e.target.setPointerCapture(e.pointerId); } catch (err) {}
+      var pr = phone.getBoundingClientRect();
+      ring.style.display = "flex";
+      ring.style.left = Math.min(Math.max(e.clientX - pr.left - 26, 8), pr.width - 60) + "px";
+      ring.style.top = (e.clientY - pr.top - 26) + "px";
+      setProgress(ring, 0);
+    });
+    photo.addEventListener("pointermove", function (e) {
+      if (startY === null) return;
+      var dy = startY - e.clientY;
+      prog = Math.abs(dy) / THRESHOLD;
+      $("arrowB").textContent = dy >= 0 ? "↑" : "↓";
+      setProgress(ring, prog);
+      e.preventDefault();
+    });
+    function end(e) {
+      if (startY === null) return;
+      var dy = startY - e.clientY;
+      var dir = dy >= 0 ? 1 : -1;
+      startY = null; var go = prog >= 1; prog = 0;
+      ring.style.display = "none";
+      if (go) navigate("B", dir);
+    }
+    photo.addEventListener("pointerup", end);
+    photo.addEventListener("pointercancel", end);
+  })();
+
+  /* ---------- OPTION C : peek + cercle au bord ---------- */
+  (function () {
+    var art = $("artC"), next = $("artCnext"), ring = $("ringC"), photo = $("photoC");
+    var startY = null, prog = 0;
+    function apply(dy) {
+      var d = Math.max(0, -dy);              // tirer vers le haut
+      art.style.transition = "none";
+      art.style.transform = "translateY(" + (-d * 0.45) + "px)";
+      next.style.transition = "none";
+      next.style.transform = "translateY(" + (100 - d * 0.45 / 4.2) + "%)";
+      prog = d / THRESHOLD;
+      setProgress(ring, prog);
+    }
+    photo.addEventListener("pointerdown", function (e) { startY = e.clientY; ring.style.display = "flex"; try { e.target.setPointerCapture(e.pointerId); } catch (err) {} apply(0); e.preventDefault(); });
+    photo.addEventListener("pointermove", function (e) {
+      if (startY === null) return;
+      apply(startY - e.clientY); e.preventDefault();
+    });
+    function end() {
+      if (startY === null) return;
+      startY = null; var go = prog >= 1; prog = 0;
+      ring.style.display = "none";
+      art.style.transition = ""; next.style.transition = "";
+      if (go) {
+        art.style.transform = "translateY(-105%)"; next.style.transform = "translateY(0%)";
+        setTimeout(function () {
+          navigate("C", 1);
+          art.style.transform = ""; next.style.transform = "translateY(100%)";
+        }, 260);
+      } else {
+        art.style.transform = ""; next.style.transform = "translateY(100%)";
+      }
+    }
+    photo.addEventListener("pointerup", end);
+    photo.addEventListener("pointercancel", end);
+  })();
+})();
+</script>
+</body>
+</html>
