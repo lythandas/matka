@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Vue article mobile — propositions</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark}
+body{margin:0;padding:26px 30px 90px;background:#0c0d10;color:#e8e8ea;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+h1{font-size:20px;margin:0 0 8px}
+.lead{color:#9aa0aa;font-size:13.5px;max-width:92ch;line-height:1.6;margin:0 0 10px}
+.warn{background:#231f14;border:1px solid #4d4226;color:#e8c88a;font-size:12.5px;padding:10px 14px;border-radius:8px;max-width:92ch;line-height:1.55;margin:0 0 26px}
+h2{font-size:15px;margin:34px 0 2px}
+.note{color:#7f8691;font-size:12.5px;margin:0 0 14px;max-width:92ch;line-height:1.5}
+.rec{background:#14261a;border:1px solid #2b5238;color:#8fe0a8;font-size:11px;padding:1px 8px;border-radius:999px;vertical-align:middle;margin-left:6px}
+.row{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start;padding-bottom:26px;border-bottom:1px solid #1d2027}
+.phone{width:390px;height:844px;border-radius:38px;background:#000;outline:2px solid #2a2e36;position:relative;overflow:hidden;flex:none}
+.phone .screen{position:absolute;inset:0;display:flex;flex-direction:column;background:#0f1115}
+.cap{font-size:12.5px;color:#c6ccd4;max-width:390px;margin-top:10px;line-height:1.5}
+.cap b{color:#e8e8ea}
+.cap .why{color:#8b929d}
+.statusbar{height:34px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:11.5px;color:#9aa0aa;flex:none;background:transparent;position:relative;z-index:5}
+.statenote{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:10.5px;color:#6d747f;pointer-events:none}
+/* ---- composants communs ---- */
+.hdr{display:flex;align-items:center;gap:10px;padding:10px 14px;flex:none}
+.ava{width:34px;height:34px;border-radius:999px;background:#2b3340;color:#9fc2ff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex:none}
+.hdr .who{flex:1;min-width:0}
+.hdr .who b{font-size:13.5px;display:block}
+.hdr .who span{font-size:11.5px;color:#8b929d}
+.xbtn{width:30px;height:30px;border-radius:999px;border:1px solid #333944;background:#1a1d23;color:#c6ccd4;font-size:15px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.txt{padding:4px 16px 16px;overflow:auto;flex:1;min-height:0}
+.txt h3{font-size:17px;margin:4px 0 6px}
+.txt p{font-size:13px;line-height:1.55;color:#c9ced6;margin:0 0 8px;white-space:pre-wrap}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#9fc2ff;background:#1c2431;border-radius:999px;padding:3px 10px}
+.dots{display:flex;gap:5px;justify-content:center;padding:7px 0;flex:none}
+.dots i{width:6px;height:6px;border-radius:999px;background:#3a4048;cursor:pointer}
+.dots i.on{background:#e8e8ea}
+/* ---- A. visionneuse plein écran ---- */
+.viewer{flex:none;height:470px;background:#000;position:relative;display:flex;align-items:center;justify-content:center;cursor:zoom-in}
+.viewer img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.chev{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:999px;background:rgba(15,17,21,.75);border:none;color:#e8e8ea;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.chev.l{left:8px}.chev.r{right:8px}
+.zoom{position:absolute;inset:0;background:#000;z-index:9;display:none;flex-direction:column}
+.zoom.on{display:flex}
+.zoom .zbar{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;font-size:11.5px;color:#c6ccd4}
+.zoom .zimg{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.zoom .zimg img{max-width:100%;max-height:100%;object-fit:contain}
+.zoom .zcap{padding:10px 16px 22px;font-size:12px;color:#9aa0aa;text-align:center}
+/* ---- B. sheet extensible ---- */
+.backdrop{position:absolute;inset:0}
+.backdrop .dim{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+.minilist{position:absolute;inset:0;padding:14px;display:flex;flex-direction:column;gap:14px;filter:blur(1.5px) saturate(.8)}
+.minicard{background:#16191f;border-radius:12px;padding:10px;display:flex;gap:10px;align-items:center}
+.minicard img{width:56px;height:56px;border-radius:8px;object-fit:cover;flex:none}
+.minicard div{font-size:11.5px;color:#8b929d;line-height:1.4}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#0f1115;border-radius:18px 18px 0 0;outline:1px solid #262a31;display:flex;flex-direction:column;transition:height .35s cubic-bezier(.2,.8,.2,1);box-shadow:0 -18px 50px rgba(0,0,0,.55)}
+.handle{width:38px;height:4px;border-radius:999px;background:#3a4048;margin:8px auto 2px;flex:none}
+.sheetbtn{margin:6px 16px 12px;flex:none;border:1px solid #333944;background:#1a1d23;color:#c6ccd4;border-radius:9px;padding:7px 10px;font-size:12px;cursor:pointer;text-align:center}
+/* ---- état actuel ---- */
+.curdia{position:absolute;left:7px;right:7px;top:34px;bottom:34px;background:#14161b;border-radius:14px;outline:1px solid #262a31;display:flex;flex-direction:column;overflow:hidden}
+.curmedia{flex:none;min-height:390px;background:#000;position:relative;display:flex;align-items:center;justify-content:center}
+.curmedia img{max-width:100%;max-height:100%;object-fit:contain}
+.fsnote{position:absolute;top:6px;right:6px;font-size:10px;background:rgba(15,17,21,.8);color:#e88b8b;border:1px solid #5b2a2a;border-radius:6px;padding:3px 7px;max-width:150px;text-align:center;line-height:1.35}
+.curtext{flex:1;min-height:0;overflow:auto;padding:10px 14px;border-top:1px solid #23262d}
+.curtext .who2{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.curtext .who2 .ava{width:26px;height:26px;font-size:10px}
+.curtext .who2 b{font-size:12px;display:block}
+.curtext .who2 span{font-size:10.5px;color:#8b929d}
+.curtext p{font-size:11.5px;color:#b6bcc4;margin:0;line-height:1.5}
+code{background:#1a1d23;padding:1px 4px;border-radius:4px;font-size:11px}
+</style></head><body>
+<h1>Vue article mobile — trois propositions</h1>
+<p class="lead">Données réelles de la stack locale (http://localhost:8080 — à ouvrir avec la stack lancée) :
+un post 5 photos, un post 2 photos + localisation, un post photo unique + localisation.
+Cadres 390×844 (iPhone). Les écrans sont cliquables : navigation photo, zoom, états du sheet.</p>
+<div class="warn">Pourquoi aujourd'hui on ne voit pas les photos en grand : le bouton plein écran du dialog repose sur
+<code>requestFullscreen()</code> sur un <code>&lt;div&gt;</code> — <b>Safari iOS ne le supporte pas</b> (seulement la vidéo),
+et sur Android il passe par le mode fullscreen système (barres cachées, retour physique). Sur mobile la colonne média du dialog
+est en plus compressée entre <code>min-h-[50vh]</code> et le texte en dessous.</div>
+
+<h2>Aujourd'hui — le dialog sur mobile <span style="font-size:12px;color:#8b929d">(pour comparaison)</span></h2>
+<div class="row">
+  <div class="phone"><div class="screen">
+    <div class="statusbar"><span>9:41</span><span>▪▪▪ ⌁ ▮</span></div>
+    <div class="curdia">
+      <div class="curmedia">
+        <img src="http://localhost:8080/thumbs/711dd741-c719-4ba3-8ce8-18bca7f23c0a-original.jpg.w800.webp" alt="photo unique du post, compressée dans ~55 % de la hauteur">
+        <div class="fsnote">⤢ requestFullscreen — non supporté iOS</div>
+      </div>
+      <div class="curtext">
+        <div class="who2"><div class="ava">LS</div><div><b>Lucas Saintier</b><span>30 nov. 2026, 12:10 · 📍 localisé</span></div></div>
+        <p>Le texte se partage le reste de l'écran (~40 %) avec sa propre scrollbar interne. La photo ne peut
+        jamais dépasser ce cadre.</p>
+      </div>
+    </div>
+    <div class="statenote">dialog 90vh · colonne média min-h-[50vh]</div>
+  </div></div>
+  <div class="cap"><b>Le problème</b><br>
+  La photo est plafonnée à ~55 % de l'écran, le texte est coincé en dessous, et le seul agrandissement possible
+  (bouton ⤢) ne marche pas sur iPhone.<br><br>
+  <span class="why">Swipe vertical = article suivant/précédent — pas un zoom.</span></div>
+</div>
+
+<h2>Option A — visionneuse article plein écran <span class="rec">recommandée</span></h2>
+<p class="note">Écran dédié (pas un dialog) : la photo occupe ~62 % de l'écran en <b>contain</b> (jamais rognée),
+navigation horizontale entre les photos de l'article, texte en dessous. Un tap sur la photo passe en
+<b>plein écran 100 % CSS</b> (pas d'API fullscreen → marche sur iOS) avec l'original + pincement natif du navigateur.</p>
+<div class="row">
+  <div class="phone"><div class="screen">
+    <div class="statusbar"><span>9:41</span><span>▪▪▪ ⌁ ▮</span></div>
+    <div class="hdr"><div class="ava">LS</div><div class="who"><b>Lucas Saintier</b><span>30 nov. 2026, 12:10</span></div><div class="xbtn" title="fermer">✕</div></div>
+    <div class="viewer" id="viewerA" title="tap = plein écran">
+      <img id="imgA" src="http://localhost:8080/thumbs/d851be34-975b-413f-ae44-1bfe6cea662d-original.jpg.w800.webp" alt="photo 1/5 — w800">
+      <button class="chev l" data-step="-1">‹</button><button class="chev r" data-step="1">›</button>
+    </div>
+    <div class="dots" id="dotsA"></div>
+    <div class="txt">
+      <h3>Le titre de l'article</h3>
+      <p>Texte de l'article, scrollable dans l'espace restant. La photo garde une taille fixe et généreuse
+(~62 % de l'écran) pendant que le texte défile en dessous.</p>
+      <p>Swipe ← → : photo suivante / précédente (chevrons cliquables ici).</p>
+      <p>Swipe ↑ ↓ : <b>article suivant / précédent</b> (le geste actuel du dialog, conservé) — fermeture par ✕.</p>
+      <span class="chip">📍 Article localisé</span>
+    </div>
+    <div class="zoom" id="zoomA">
+      <div class="zbar"><span>photo <span id="znum">1</span>/5</span><span style="cursor:pointer" id="zclose">✕ réduire</span></div>
+      <div class="zimg"><img id="zimgA" src="http://localhost:8080/uploads/d851be34-975b-413f-ae44-1bfe6cea662d-original.jpg" alt="original pleine résolution"></div>
+      <div class="zcap">original pleine résolution · pincer pour zoomer (pinch natif navigateur) · tap ✕ ou swipe ↓ pour revenir</div>
+    </div>
+    <div class="statenote">état 1 · article ouvert</div>
+  </div></div>
+  <div class="phone"><div class="screen">
+    <div class="statusbar"><span>9:41</span><span>▪▪▪ ⌁ ▮</span></div>
+    <div class="zoom on">
+      <div class="zbar"><span>photo 2/5</span><span>✕ réduire</span></div>
+      <div class="zimg"><img src="http://localhost:8080/uploads/0adb70ec-2c90-4dc0-a574-8ff969a35cf4-original.jpg" alt="état plein écran — original"></div>
+      <div class="zcap">état 2 · après tap sur la photo — plein écran 100 % CSS, fond noir, barre discrète</div>
+    </div>
+  </div></div>
+  <div class="cap"><b>Comment ça marche</b><br>
+  Tap sur une carte → l'article remplace l'écran (route plein écran ou dialog fixed inset-0, pas de 90vh).
+  La visionneuse sert la vignette <b>w800</b> (31-84 Ko en local) ; le plein écran seul charge l'<b>original</b>.<br><br>
+  <b>Économique :</b> zéro requête full-res tant qu'on ne tape pas la photo — cohérent avec le pipeline
+  WebP et la priorité « vite en mobile ».<br><br>
+  <b>Trade-off :</b> un écran de plus dans l'app (état dédié, retour géré par ✕ / geste système — le swipe vertical
+  reste réservé à la navigation article suivant/précédent, comme aujourd'hui).</div>
+</div>
+
+<h2>Option B — sheet extensible à deux niveaux (snap points)</h2>
+<p class="note">On garde le geste « tiroir » : l'article s'ouvre en sheet à ~75 % (photo + texte visibles),
+et un drag vers le haut étire la photo à tout l'écran (le texte passe en overlay masqué). Un drag vers le bas referme.</p>
+<div class="row">
+  <div class="phone"><div class="screen">
+    <div class="backdrop">
+      <div class="minilist">
+        <div class="minicard"><img src="http://localhost:8080/thumbs/0adb70ec-2c90-4dc0-a574-8ff969a35cf4-original.jpg.w200.webp" alt=""><div>Le fil reste visible<br>(assombri) derrière</div></div>
+        <div class="minicard"><img src="http://localhost:8080/thumbs/130a243f-32df-4325-b54a-c6520ab5620c-original.jpg.w200.webp" alt=""><div>Carte suivante…</div></div>
+        <div class="minicard"><img src="http://localhost:8080/thumbs/386df7b9-f56d-47bb-b24f-6f8a8fcc004a-original.jpg.w200.webp" alt=""><div>…</div></div>
+      </div>
+      <div class="dim"></div>
+    </div>
+    <div class="sheet" id="sheetB" style="height:640px">
+      <div class="handle" title="poignée de drag"></div>
+      <div class="hdr"><div class="ava">LS</div><div class="who"><b>Lucas Saintier</b><span>29 nov. 2026, 18:22</span></div><div class="xbtn">✕</div></div>
+      <div class="viewer" style="height:330px;flex:none"><img src="http://localhost:8080/thumbs/f1a4445e-98bb-4ab4-ab76-f26a2ca9f436-original.jpg.w800.webp" alt="photo 1/2 — w800"></div>
+      <div class="dots"><i class="on"></i><i></i></div>
+      <div class="txt" style="flex:none;max-height:130px">
+        <h3>Deux photos + localisation</h3>
+        <p>Texte visible en même temps que la photo au premier niveau.</p>
+      </div>
+      <div class="sheetbtn" id="sheetBtn">↑ drag vers le haut (cliquer pour simuler)</div>
+    </div>
+    <div class="statenote">état 1 · sheet 75 %</div>
+  </div></div>
+  <div class="phone"><div class="screen">
+    <div class="backdrop"><div class="dim" style="background:rgba(0,0,0,.82)"></div></div>
+    <div class="sheet" style="height:844px;border-radius:0">
+      <div class="handle"></div>
+      <div class="hdr"><div class="ava">LS</div><div class="who"><b>Lucas Saintier</b><span>29 nov. 2026, 18:22</span></div><div class="xbtn">✕</div></div>
+      <div class="viewer" style="height:610px;flex:none;cursor:default"><img src="http://localhost:8080/thumbs/a86cd4a3-41a2-40c2-a765-f10c1aa38b5d-original.jpg.w800.webp" alt="photo 2/2 étirée"></div>
+      <div class="dots"><i></i><i class="on"></i></div>
+      <div class="txt" style="flex:none;opacity:.25;text-align:center"><p>texte masqué (overlay) — un tap le fait réapparaître</p></div>
+    </div>
+    <div class="statenote">état 2 · sheet étiré — photo plein écran</div>
+  </div></div>
+  <div class="cap"><b>Comment ça marche</b><br>
+  La lib <code>vaul</code> (déjà dans le repo — le Drawer) gère les snap points et le drag élastique
+  nativement, sur mobile comme au pointeur.<br><br>
+  <b>Trade-off :</b> la photo du niveau 1 reste moyenne (~40 % de l'écran) ; le « grand » n'arrive qu'au drag.
+  Le texte en overlay masqué est un geste de plus à découvrir. Moins de rupture que A, moins immédiat aussi.</div>
+</div>
+
+<h2>Option C — garder le dialog, réparer le plein écran</h2>
+<div class="row">
+  <div class="cap" style="max-width:80ch"><b>Le minimal :</b> remplacer le <code>requestFullscreen</code> par l'état CSS
+  <code>fixed inset-0</code> déjà utilisé côté desktop (le <code>isFullScreen</code> actuel), avec fond noir + pinch natif,
+  et monter la colonne média mobile à ~65vh.<br><br>
+  <b>Pourquoi je ne le recommande pas :</b> ça répare le zoom mais pas la promesse « vue article » — le texte reste
+  squeezé sous la photo dans un dialog 90vh, les deux scrollbars internes restent, et le swipe vertical garde son
+  double rôle (naviguer entre articles). C'est un correctif, pas une vue.</div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  try {
+    var photos = [
+      "d851be34-975b-413f-ae44-1bfe6cea662d",
+      "0adb70ec-2c90-4dc0-a574-8ff969a35cf4",
+      "130a243f-32df-4325-b54a-c6520ab5620c",
+      "386df7b9-f56d-47bb-b24f-6f8a8fcc004a",
+      "4d5614ab-1855-4dac-9360-e6ace3d62d84"
+    ];
+    var idx = 0;
+    var img = document.getElementById("imgA");
+    var zoomImg = document.getElementById("zimgA");
+    var zoom = document.getElementById("zoomA");
+    var znum = document.getElementById("znum");
+    var dots = document.getElementById("dotsA");
+    var viewer = document.getElementById("viewerA");
+
+    function renderDots(){
+      if (!dots) return;
+      dots.innerHTML = "";
+      photos.forEach(function(_, i){
+        var d = document.createElement("i");
+        if (i === idx) d.className = "on";
+        d.addEventListener("click", function(){ setIdx(i); });
+        dots.appendChild(d);
+      });
+    }
+    function setIdx(i){
+      idx = (i + photos.length) % photos.length;
+      var base = "http://localhost:8080/thumbs/" + photos[idx] + "-original.jpg.";
+      if (img) img.src = base + "w800.webp";
+      if (zoomImg) zoomImg.src = "http://localhost:8080/uploads/" + photos[idx] + "-original.jpg";
+      if (znum) znum.textContent = String(idx + 1);
+      renderDots();
+    }
+    if (viewer) {
+      viewer.addEventListener("click", function(e){
+        if (e.target && e.target.classList && e.target.classList.contains("chev")) return;
+        if (zoom) zoom.classList.add("on");
+      });
+      var chevs = viewer.querySelectorAll(".chev");
+      Array.prototype.forEach.call(chevs, function(c){
+        c.addEventListener("click", function(e){
+          e.stopPropagation();
+          var s = parseInt(c.getAttribute("data-step") || "1", 10) || 1;
+          setIdx(idx + s);
+        });
+      });
+    }
+    if (zoom) {
+      var zc = document.getElementById("zclose");
+      if (zc) zc.addEventListener("click", function(){ zoom.classList.remove("on"); });
+    }
+    renderDots();
+
+    var sheetBtn = document.getElementById("sheetBtn");
+    var sheet = document.getElementById("sheetB");
+    if (sheetBtn && sheet) {
+      sheetBtn.addEventListener("click", function(){
+        var full = sheet.style.height === "844px";
+        sheet.style.height = full ? "640px" : "844px";
+        sheet.style.borderRadius = full ? "18px 18px 0 0" : "0";
+        sheetBtn.textContent = full ? "↑ drag vers le haut (cliquer pour simuler)" : "↓ drag vers le bas (replier)";
+      });
+    }
+  } catch (err) {
+    /* ne jamais casser le rendu de la page (#229) */
+  }
+})();
+</script>
+</body></html>
