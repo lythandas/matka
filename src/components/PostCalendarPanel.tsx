@@ -141,7 +141,7 @@ const PostCalendarPanel: React.FC<PostCalendarPanelProps> = ({
 
   return (
     <aside
-      className="fixed top-24 z-20 hidden xl:block rounded-lg border border-border bg-card text-card-foreground shadow-md"
+      className="fixed top-24 z-20 hidden xl:block rounded-lg border border-border bg-card text-card-foreground shadow-md transition-shadow duration-200 hover:shadow-neon"
       style={{ left: 'max(1.5rem, calc(50% - 650px))' }}
       aria-label={t('indexPage.calendarPanel')}
     >
