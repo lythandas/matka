@@ -4,11 +4,11 @@ import fs from 'fs/promises';
 import path from 'path';
 import sharp from 'sharp';
 import {
-  UPLOADS_PATH,
   THUMBS_PATH,
   THUMBNAIL_WIDTH,
   THUMBNAIL_JPEG_QUALITY,
 } from '../config';
+import { resolveUploadFile } from '../utils/resolveUpload';
 
 /**
  * Public thumbnail serving, mirroring the /uploads static route: media files
@@ -74,34 +74,45 @@ export default async function thumbnailRoutes(fastify: FastifyInstance) {
       return reply.code(404).send({ message: 'Unknown thumbnail width' });
     }
 
-    const sourceExt = path.extname(sourceName).slice(1).toLowerCase();
-    if (sourceExt === 'svg' || sourceExt === 'gif') {
-      // Not rasterisable usefully (vector / animated): the original scales
-      // fine, let the browser fetch it directly.
+    const thumbPath = path.join(THUMBS_PATH, fileName);
+
+    // Cache hit: no sharp work, no source resolution, at all.
+    try {
+      const cached = await fs.readFile(thumbPath);
+      serveThumbnail(reply, cached, CONTENT_TYPES[requestedFormat]);
+      return reply;
+    } catch {
+      // Miss (or unreadable) — resolve the source and regenerate below.
+    }
+
+    // Extension-tolerant resolution: legacy URLs name the source without its
+    // extension, so match on the file that actually exists on disk.
+    const resolved = await resolveUploadFile(sourceName);
+    if (!resolved) {
+      // No source file under any spelling: degrade to the original URL so a
+      // broken thumbnail never blocks a card (the original will 404 → the
+      // frontend placeholder takes over).
+      fastify.log.warn(`Thumbnail source not found for ${sourceName}, falling back to the original`);
       return reply.redirect(`/uploads/${encodeURIComponent(sourceName)}`);
     }
 
-    const outputFormat = sourceExt === 'png' ? 'png' : 'jpg';
+    if (resolved.ext === 'svg' || resolved.ext === 'gif') {
+      // Not rasterisable usefully (vector / animated): the original scales
+      // fine, let the browser fetch it directly — under its on-disk name so
+      // legacy extensionless URLs still resolve.
+      return reply.redirect(`/uploads/${encodeURIComponent(resolved.fileName)}`);
+    }
+
+    const outputFormat = resolved.ext === 'png' ? 'png' : 'jpg';
     if (requestedFormat !== outputFormat) {
       return reply.code(404).send({ message: 'Unknown thumbnail variant' });
     }
 
-    const thumbPath = path.join(THUMBS_PATH, fileName);
     const contentType = CONTENT_TYPES[outputFormat];
 
-    // Cache hit: no sharp work at all.
-    try {
-      const cached = await fs.readFile(thumbPath);
-      serveThumbnail(reply, cached, contentType);
-      return reply;
-    } catch {
-      // Miss (or unreadable) — regenerate below.
-    }
-
-    const sourcePath = path.join(UPLOADS_PATH, sourceName);
+    const sourcePath = resolved.filePath;
     let buffer: Buffer;
     try {
-      await fs.stat(sourcePath);
       // rotate() applies the EXIF orientation before resizing, so a phone
       // photo keeps its upright orientation; withoutEnlargement keeps an
       // already-small image at its natural size instead of blurring it up.
@@ -119,10 +130,10 @@ export default async function thumbnailRoutes(fastify: FastifyInstance) {
       }
       buffer = await pipeline.toBuffer();
     } catch (error: unknown) {
-      // Missing source or unprocessable file: degrade to the original instead
-      // of a hard error, so a broken thumbnail never blocks a card.
-      fastify.log.warn(error, `Thumbnail generation failed for ${sourceName}, falling back to the original`);
-      return reply.redirect(`/uploads/${encodeURIComponent(sourceName)}`);
+      // Unprocessable file: degrade to the original instead of a hard error,
+      // so a broken thumbnail never blocks a card.
+      fastify.log.warn(error, `Thumbnail generation failed for ${resolved.fileName}, falling back to the original`);
+      return reply.redirect(`/uploads/${encodeURIComponent(resolved.fileName)}`);
     }
 
     // Persist for the next request. Temp file + rename is atomic on the same

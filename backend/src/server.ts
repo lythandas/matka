@@ -1,12 +1,12 @@
 import Fastify, { FastifyPluginCallback, FastifyReply, FastifyRequest } from 'fastify';
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
-import fastifyStatic, { FastifyStaticOptions } from '@fastify/static';
+import fastifyStatic from '@fastify/static';
 import path from 'path';
 import fs from 'fs/promises';
 
 import { connectDbAndCreateTables, closeDb } from './db';
-import { UPLOADS_PATH, ALLOWED_ORIGINS } from './config';
+import { ALLOWED_ORIGINS } from './config';
 import userRoutes from './routes/userRoutes';
 import protectedUserRoutes from './routes/protectedUserRoutes';
 import journeyRoutes from './routes/journeyRoutes';
@@ -14,6 +14,7 @@ import postRoutes from './routes/postRoutes';
 import mediaRoutes from './routes/mediaRoutes';
 import publicJourneyRoutes from './routes/publicJourneyRoutes';
 import thumbnailRoutes from './routes/thumbnailRoutes';
+import uploadRoutes from './routes/uploadRoutes';
 import { authenticate } from './auth';
 
 const fastify = Fastify({
@@ -23,11 +24,26 @@ const fastify = Fastify({
   bodyLimit: 12 * 1024 * 1024,
 });
 
-// Register rate limiting
-fastify.register(rateLimit, {
-  max: 100,
-  timeWindow: '1 minute',
-});
+// Register rate limiting — scoped to the API only. Static media delivery
+// (/uploads, /thumbs) and frontend assets stay unlimited: a media-heavy wall
+// legitimately fires dozens of image requests in a burst, and counting them
+// against the API budget turned a slow page into 429 cascades on the
+// placeholder (incident 2026-11-30).
+fastify.register(async (apiScope) => {
+  apiScope.register(rateLimit, {
+    max: 100,
+    timeWindow: '1 minute',
+  });
+  apiScope.register(userRoutes);
+  apiScope.register(publicJourneyRoutes);
+  apiScope.register(async (authenticatedInstance) => {
+    authenticatedInstance.addHook('preHandler', authenticate);
+    authenticatedInstance.register(protectedUserRoutes, { prefix: '/users' });
+    authenticatedInstance.register(journeyRoutes, { prefix: '/journeys' });
+    authenticatedInstance.register(postRoutes, { prefix: '/posts' });
+    authenticatedInstance.register(mediaRoutes, { prefix: '/media' });
+  });
+}, { prefix: '/api' });
 
 // Register CORS plugin
 fastify.register(cors, {
@@ -41,31 +57,14 @@ fastify.get('/health', async (request, reply) => {
   return reply.code(200).send({ status: 'ok' });
 });
 
-// 1. Register public API routes (no authentication required)
-fastify.register(userRoutes, { prefix: '/api' });
-fastify.register(publicJourneyRoutes, { prefix: '/api' });
-
-// 1b. Public thumbnail route — same exposure model as the /uploads static
-// serving below (UUID as capability token), so it must not sit behind auth.
+// 1b. Public thumbnail route — same exposure model as the /uploads route
+// below (UUID as capability token), so it must not sit behind auth.
 fastify.register(thumbnailRoutes);
 
-// 2. Register protected API routes with a prefix and apply authentication hook
-fastify.register(async (authenticatedInstance) => {
-  authenticatedInstance.addHook('preHandler', authenticate);
-  authenticatedInstance.register(protectedUserRoutes, { prefix: '/users' });
-  authenticatedInstance.register(journeyRoutes, { prefix: '/journeys' });
-  authenticatedInstance.register(postRoutes, { prefix: '/posts' });
-  authenticatedInstance.register(mediaRoutes, { prefix: '/media' });
-}, { prefix: '/api' });
-
-// 3. Register @fastify/static to serve uploaded files
-const uploadStaticOptions: FastifyStaticOptions = {
-  root: UPLOADS_PATH,
-  prefix: '/uploads/',
-  decorateReply: false,
-  wildcard: true,
-};
-fastify.register(fastifyStatic, uploadStaticOptions);
+// 1c. Public upload serving — extension-tolerant custom route (legacy media
+// rows store extensionless URLs), replacing the previous @fastify/static
+// registration which could only match exact file names.
+fastify.register(uploadRoutes);
 
 // 4. Serve static frontend assets (files are known at build time, so no wildcard needed)
 fastify.register(fastifyStatic, {
