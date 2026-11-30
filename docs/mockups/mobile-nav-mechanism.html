@@ -144,16 +144,17 @@
         <span class="arrow" id="arrowA">↑</span>
       </div>
       <div class="ringlabel" id="labelA">Continuer pour changer d'article</div>
-      <div class="hint" id="hintA">scrolle le texte jusqu'en bas, puis continue à tirer</div>
+      <div class="hint" id="hintA">tire vers le bas depuis le haut du texte (plus récent) — ou vers le haut depuis le bas (plus ancien)</div>
     </div>
     <p class="caption">
-      <b>La navigation ne s'arme qu'en bout de scroll</b> : tirer vers le haut en bas de texte → cercle en bas ;
-      tirer vers le bas en haut de texte → article précédent. La photo (qui ne scrolle pas) arme directement le cercle.
-      Article court sans scroll → les deux bouts sont atteints d'office. Pendant le drag, <b>l'article reste
-      immobile</b> : seule la flèche voyage dans le sens du geste pendant que le cercle se remplit (110 px) ;
-      relâcher avant la fin = rebond, cercle plein = l'article courant glisse hors champ et le suivant entre
-      en sens inverse. La zone texte passe en <code>overscroll-behavior: contain</code> : plus jamais de fuite
-      sur la timeline (le bug remonté). <b>Le conflit scroll/navigation disparaît par construction.</b>
+      <b>La navigation ne s'arme qu'en bout de scroll</b> : tirer vers le bas depuis le haut du texte →
+      <b>article plus récent</b> ; tirer vers le haut depuis le bas du texte → <b>article plus ancien</b>.
+      La photo (qui ne scrolle pas) arme directement le cercle, dans les deux sens. Article court sans scroll →
+      les deux bouts sont atteints d'office. Pendant le drag, <b>l'article reste immobile</b> : le cercle voyage
+      dans le sens du tir pendant qu'il se remplit (110 px) ; relâcher avant la fin = rebond, cercle plein =
+      l'article courant glisse hors champ dans le sens du tir et le nouvel article entre par le côté opposé.
+      La zone texte passe en <code>overscroll-behavior: contain</code> : plus jamais de fuite sur la timeline
+      (le bug remonté). <b>Le conflit scroll/navigation disparaît par construction.</b>
     </p>
   </div>
 
@@ -320,16 +321,16 @@
       startY = y; prog = 0; armed = null;
       if (fromPhoto || text.scrollHeight <= text.clientHeight + 2) {
         armed = "photo";   // draggable dans les deux sens
-      } else if (atBottom()) armed = "next";
-      else if (atTop()) armed = "prev";
+      } else if (atTop()) armed = "newer";     // tirer vers le bas = plus récent
+      else if (atBottom()) armed = "older";    // tirer vers le haut = plus ancien
     }
     function move(y) {
       if (startY === null || !armed) return;
       var dy = startY - y;                    // positif = doigt vers le haut
-      var dir = 0;
+      var dir = 0;                            // +1 = tir vers le haut, -1 = vers le bas
       if (armed === "photo") dir = dy >= 0 ? 1 : -1;
-      else if (armed === "next") dir = dy > 0 ? 1 : 0;
-      else if (armed === "prev") dir = dy < 0 ? -1 : 0;
+      else if (armed === "newer") dir = dy < 0 ? -1 : 0;
+      else if (armed === "older") dir = dy > 0 ? 1 : 0;
       if (dir === 0) { hide(); return; }
       prog = Math.abs(dy) / THRESHOLD;
       // L'article ne bouge pas : le cercle entier voyage dans le sens du
@@ -342,15 +343,16 @@
       ring.style.left = (pr.width / 2 - 26) + "px";
       ring.style.top = (dir > 0 ? pr.height - 90 : 70) + "px";
       // Le cercle suit le tir : il monte quand on tire vers le haut
-      // (suivant), descend quand on tire vers le bas (précédent),
-      // dans la limite de ±26 px. NB : dy positif = doigt vers le haut,
-      // mais translateY positif = vers le bas → signe inversé.
+      // (article plus ancien), descend quand on tire vers le bas
+      // (article plus récent), dans la limite de ±26 px.
+      // NB : dy positif = doigt vers le haut, mais translateY positif =
+      // vers le bas → signe inversé.
       var travel = Math.max(-26, Math.min(26, -(dy || 0) * 0.25));
       ring.style.transform = "translateY(" + travel + "px)";
       arrow.textContent = dir > 0 ? "↑" : "↓";
       setProgress(ring, prog);
       label.style.display = prog >= 1 ? "block" : "none";
-      label.textContent = prog >= 1 ? (dir > 0 ? "Article suivant" : "Article précédent") : "Continuer…";
+      label.textContent = prog >= 1 ? (dir > 0 ? "Article plus ancien" : "Article plus récent") : "Continuer…";
       if (prog >= 1) {
         label.style.left = (pr.width / 2 - 70) + "px";
         label.style.top = (dir > 0 ? pr.height - 145 : 130) + "px";
@@ -360,20 +362,21 @@
       ring.style.display = "none"; label.style.display = "none";
       ring.style.transform = ""; arrow.style.transform = ""; prog = 0;
     }
-    // Transition de validation : l'article courant part dans le sens du
-    // swipe, l'article suivant entre depuis le côté opposé.
-    function slide(dir) {
-      var nextIdx = (idx.A + dir + posts.A.length) % posts.A.length;
+    // Transition de validation : l'animation suit le sens du tir
+    // (l'article courant part dans ce sens), l'index suit la sémantique
+    // (tir vers le haut = plus ancien, tir vers le bas = plus récent).
+    function slide(fingerDir, navDelta) {
+      var nextIdx = (idx.A + navDelta + posts.A.length) % posts.A.length;
       var p = posts.A[nextIdx];
       $("imgA2").src = p.img; $("whenA2").textContent = p.when;
       $("titleA2").textContent = p.title; $("msgA2").textContent = p.msg;
       $("cntA2").textContent = (nextIdx + 1) + " / " + posts.A.length;
       art2.style.display = "flex";
       art.style.transition = "none"; art2.style.transition = "none";
-      art2.style.transform = dir > 0 ? "translateY(100%)" : "translateY(-100%)";
+      art2.style.transform = fingerDir > 0 ? "translateY(100%)" : "translateY(-100%)";
       void art2.offsetWidth;   // reflow pour poser l'état initial
       art.style.transition = ""; art2.style.transition = "";
-      art.style.transform = dir > 0 ? "translateY(-100%)" : "translateY(100%)";
+      art.style.transform = fingerDir > 0 ? "translateY(-100%)" : "translateY(100%)";
       art2.style.transform = "translateY(0%)";
       setTimeout(function () {
         idx.A = nextIdx; renderPost("A", idx.A);
@@ -385,11 +388,13 @@
     function end() {
       if (startY === null) return;
       var wasEngaged = armed !== null && ring.style.display !== "none";
-      var dir = arrow.textContent === "↑" ? 1 : -1;
+      var dir = arrow.textContent === "↑" ? 1 : -1;   // sens du tir
       startY = null; armed = null;
       var go = prog >= 1;
       hide();
-      if (go && wasEngaged) slide(dir);
+      // Tir vers le haut → article plus ancien (index −1) ;
+      // tir vers le bas → article plus récent (index +1).
+      if (go && wasEngaged) slide(dir, dir > 0 ? -1 : 1);
     }
     photo.addEventListener("pointerdown", function (e) { begin(e.clientY, true); try { e.target.setPointerCapture(e.pointerId); } catch (err) {} e.preventDefault(); });
     text.addEventListener("pointerdown", function (e) { begin(e.clientY, false); try { e.target.setPointerCapture(e.pointerId); } catch (err) {} });
