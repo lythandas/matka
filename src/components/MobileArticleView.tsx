@@ -70,12 +70,13 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
   const touchStartY = useRef<number | null>(null);
 
   useEffect(() => {
-    // Reset media index and zoom state when the view opens/closes
-    if (isOpen) {
-      setCurrentMediaIndex(0);
-      setIsPhotoZoom(false);
-    }
-  }, [isOpen]);
+    // Reset media index and zoom state when the view opens/closes, and
+    // when the swiped-to post changes while it stays open: an index
+    // carried over from a longer media list could point past the new
+    // post's end (empty photo zone with chevrons still rendered).
+    setCurrentMediaIndex(0);
+    setIsPhotoZoom(false);
+  }, [isOpen, post.id]);
 
   const handleNextMedia = () => {
     if (post.media_items && post.media_items.length > 0) {
@@ -138,11 +139,7 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
 
   return (
     <>
-      <div
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-        className="fixed inset-0 z-50 bg-background flex flex-col"
-      >
+      <div className="fixed inset-0 z-50 bg-background flex flex-col">
         {/* Header: author + date, location pin (no label), post counter, ✕ */}
         <div className="flex items-center gap-3 p-4 flex-none">
           {post.author_profile_image_url ? (
@@ -183,7 +180,15 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
         </div>
 
         {showPhotoZone && (
-          <div className="relative flex-none h-[62vh] bg-black flex items-center justify-center overflow-hidden">
+          <div
+            // Gestures live on the photo zone (and on the text zone only
+            // for text-only posts), not on the root: a finger drag that
+            // scrolls the article text must never resolve as an article
+            // swipe. Same scoping as PostDetailDialog's touch handling.
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+            className="relative flex-none h-[62vh] bg-black flex items-center justify-center overflow-hidden"
+          >
             {hasMedia ? (
               <>
                 {currentImage && (
@@ -222,6 +227,10 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
                     src={currentMedia.url}
                     controls
                     className="max-w-full max-h-full object-contain"
+                    // Touches on the native controls (scrubbing) must not
+                    // bubble to the photo zone's swipe handlers.
+                    onTouchStart={(e) => e.stopPropagation()}
+                    onTouchEnd={(e) => e.stopPropagation()}
                   />
                 )}
 
@@ -279,7 +288,14 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
 
         {/* Article text: title + scrollable message, minimap after the
             text when the post is both located and has media. */}
-        <div className="flex-1 overflow-y-auto p-4">
+        <div
+          // Swipes reach the text zone only when it is the whole screen
+          // (text-only post): otherwise the photo zone above owns them,
+          // so scrolling the text never navigates.
+          onTouchStart={!showPhotoZone ? handleTouchStart : undefined}
+          onTouchEnd={!showPhotoZone ? handleTouchEnd : undefined}
+          className="flex-1 overflow-y-auto p-4"
+        >
           {post.title && (
             <h3 className="text-2xl font-bold mb-2 text-foreground">{post.title}</h3>
           )}
