@@ -166,3 +166,36 @@ Rules that later changes must keep:
 - Frontend URL derivation is unit-checked by `npm run check:thumbs`
   (`scripts/check-thumb-urls.mjs`, pattern of `check:layout`) — part of the
   merge checks.
+
+## Mobile article view (v1.6.0, branch `mobile-article-view`)
+
+- On mobile (`useIsMobile()`), `PostDetailDialog` delegates its ENTIRE render
+  to `MobileArticleView` (early return after the last hook — the
+  `fullscreenchange` effect; keep new hooks ABOVE that return). Desktop path
+  untouched. Parents (Index, PublicJourneyPage) unchanged — same 8 props.
+- `MobileArticleView` = fullscreen photo-first view: header (avatar/date +
+  MapPin icon if localized, no label), photo zone `h-[62vh]` object-contain
+  (never cropped) with chevrons + dots, text scrollable below, minimap below
+  the text when the post has media AND coordinates; no media + coordinates →
+  map fills the photo zone; text-only → no photo zone at all.
+- Gestes (`src/utils/articleGestures.ts`, `resolveArticleSwipe`, unit-checked
+  by `npm run check:gestures`): deltas = start − end, positive = finger
+  up/left = next; threshold 80 px, dominant axis, tie → vertical. Attached to
+  the photo zone (and the text zone only for text-only posts — the dialog
+  pattern), NOT the root: scrolling the text must never navigate articles.
+  Vertical = article next/previous, horizontal = photo next/previous.
+  Video touches `stopPropagation` so control scrubbing doesn't navigate.
+- Media index resets on `[isOpen, post.id]` (a swipe swaps the post while
+  open — index must not survive across posts).
+- Photo zoom = `isPhotoZoom` fixed inset-0 CSS layer (Maximize/Minimize button
+  like desktop, NO `requestFullscreen` — unsupported on iOS for a div). The
+  original URL exists in the DOM ONLY in that layer; the article zone shows
+  the dialog variant (w800/w1600). `fullSizeUrl` is duplicated as a private
+  helper in MobileArticleView (it's private in PostMediaFrame) — consolidate
+  into a `mediaUrls.ts` export before a third copy appears.
+- Known accepted trade-offs (same as the dialog): pan-dragging the map
+  stand-in can resolve as a swipe; a long text-only article's scroll can
+  trigger article navigation (text zone carries the handlers there).
+- Mockup: `docs/mockups/mobile-article-view.html` (options A/B/C, real local
+  data). Spec: `docs/superpowers/specs/2026-11-30-mobile-article-view-design.md`,
+  plan: `docs/superpowers/plans/2026-11-30-mobile-article-view.md`.
