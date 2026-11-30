@@ -112,16 +112,30 @@
       <div class="article" id="artA">
         <div class="aheader">
           <div class="avatar">LS</div>
-          <div><div class="who">Lucas Saintier</div><div class="when">12 octobre 2026</div></div>
+          <div><div class="who">Lucas Saintier</div><div class="when" id="whenA">12 octobre 2026</div></div>
           <div class="close">✕</div>
         </div>
         <div class="photozone" id="photoA">
           <img id="imgA" src="http://localhost:8080/thumbs/386df7b9-f56d-47bb-b24f-6f8a8fcc004a-original.jpg.w400.webp" alt="">
-          <span class="counter" id="cntA">2 / 3</span>
+          <span class="counter" id="cntA">1 / 3</span>
         </div>
         <div class="textzone" id="textA">
           <h3 id="titleA"></h3>
           <p id="msgA"></p>
+        </div>
+      </div>
+      <div class="article" id="artA2" style="display: none; z-index: 1;">
+        <div class="aheader">
+          <div class="avatar">LS</div>
+          <div><div class="who">Lucas Saintier</div><div class="when" id="whenA2"></div></div>
+        </div>
+        <div class="photozone">
+          <img id="imgA2" alt="">
+          <span class="counter" id="cntA2"></span>
+        </div>
+        <div class="textzone">
+          <h3 id="titleA2"></h3>
+          <p id="msgA2"></p>
         </div>
       </div>
       <div class="ring" id="ringA">
@@ -135,9 +149,11 @@
     <p class="caption">
       <b>La navigation ne s'arme qu'en bout de scroll</b> : tirer vers le haut en bas de texte → cercle en bas ;
       tirer vers le bas en haut de texte → article précédent. La photo (qui ne scrolle pas) arme directement le cercle.
-      Article court sans scroll → les deux bouts sont atteints d'office. La zone texte passe en
-      <code>overscroll-behavior: contain</code> : plus jamais de fuite sur la timeline (le bug remonté).
-      <b>Le conflit scroll/navigation disparaît par construction.</b>
+      Article court sans scroll → les deux bouts sont atteints d'office. Pendant le drag, <b>l'article reste
+      immobile</b> : seule la flèche voyage dans le sens du geste pendant que le cercle se remplit (110 px) ;
+      relâcher avant la fin = rebond, cercle plein = l'article courant glisse hors champ et le suivant entre
+      en sens inverse. La zone texte passe en <code>overscroll-behavior: contain</code> : plus jamais de fuite
+      sur la timeline (le bug remonté). <b>Le conflit scroll/navigation disparaît par construction.</b>
     </p>
   </div>
 
@@ -235,10 +251,13 @@
   var posts = {
     A: [
       { img: "http://localhost:8080/thumbs/386df7b9-f56d-47bb-b24f-6f8a8fcc004a-original.jpg.w400.webp",
+        when: "12 octobre 2026",
         title: "Lac de Garde", msg: "Premier soir au bord du lac.\n\nLe vent tombe en fin d'après-midi et l'eau devient un miroir parfait — on comprend soudain pourquoi les locaux sortent leurs chaises à cette heure. On a posé la tente à l'ombre des pins, à dix minutes du rivage.\n\nDemain : la rive est en boucle, il paraît que la lumière du matin transforme le sentier en chose irréelle.\n\nOn a prévu le petit-déjeuner sur la plage, au lever du jour, avant la chaleur. Reste à espérer que le camping restera aussi calme cette nuit — le voisin allemand a déjà monté sa guitare." },
       { img: "http://localhost:8080/thumbs/f1a4445e-98bb-4ab4-ab76-f26a2ca9f436-original.jpg.w400.webp",
+        when: "14 octobre 2026",
         title: "Montée du col", msg: "Quatre heures de dénivelé.\n\nLe sentier serpente d'abord dans la forêt, puis plus rien que la pierre et les myrtilliers. En haut, la vue porte jusqu'à la vallée d'hier — le lac est un éclat de métal tout en bas.\n\nTexte volontairement court : avec peu de contenu, la zone de texte n'a pas de scroll possible, donc les deux extrémités sont « atteintes » d'office et la traction arme le cercle immédiatement." },
       { img: "http://localhost:8080/thumbs/d851be34-975b-413f-ae44-1bfe6cea662d-original.jpg.w400.webp",
+        when: "15 octobre 2026",
         title: "Descente", msg: "Retour par le versant nord.\n\nBeaucoup plus raide que la montée, mais ombragé. On croise des bergers et leurs chiens — énormes, indifférents. Arrivée au village pour l'apéro, douches chaudes au gîte, lessive en cascade.\n\nTroisième article de la démonstration : on boucle la boucle, on peut revenir au premier en tirant vers le bas depuis le haut du texte." }
     ],
     B: [
@@ -287,10 +306,12 @@
     }, 280);
   }
 
-  /* ---------- OPTION A : traction en bout de scroll ---------- */
+  /* ---------- OPTION A : traction en bout de scroll (article figé,
+     flèche qui suit le doigt, cercle qui se remplit, transition glissée) ---------- */
   (function () {
     var phone = $("phoneA"), ring = $("ringA"), label = $("labelA"),
-        text = $("textA"), photo = $("photoA"), art = $("artA");
+        text = $("textA"), photo = $("photoA"), art = $("artA"), art2 = $("artA2"),
+        arrow = $("arrowA");
     var startY = null, armed = null, prog = 0;   // armed: "next" | "prev"
     function atBottom() { return text.scrollHeight - text.scrollTop - text.clientHeight < 2; }
     function atTop() { return text.scrollTop < 2; }
@@ -311,8 +332,9 @@
       else if (armed === "prev") dir = dy < 0 ? -1 : 0;
       if (dir === 0) { hide(); return; }
       prog = Math.abs(dy) / THRESHOLD;
-      // déformation élastique du contenu
-      text.style.transform = "translateY(" + (-Math.min(Math.abs(dy), 60) * 0.25 * dir) + "px)";
+      // L'article ne bouge pas : seule la flèche voyage dans le sens du
+      // swipe pendant que le cercle se remplit.
+      arrow.style.transform = "translateY(" + (-11 * Math.min(prog, 1) * dir) + "px)";
       showRing(dir, y);
     }
     function showRing(dir, y) {
@@ -331,16 +353,38 @@
     }
     function hide() {
       ring.style.display = "none"; label.style.display = "none";
-      text.style.transform = ""; prog = 0;
+      arrow.style.transform = ""; prog = 0;
+    }
+    // Transition de validation : l'article courant part dans le sens du
+    // swipe, l'article suivant entre depuis le côté opposé.
+    function slide(dir) {
+      var nextIdx = (idx.A + dir + posts.A.length) % posts.A.length;
+      var p = posts.A[nextIdx];
+      $("imgA2").src = p.img; $("whenA2").textContent = p.when;
+      $("titleA2").textContent = p.title; $("msgA2").textContent = p.msg;
+      $("cntA2").textContent = (nextIdx + 1) + " / " + posts.A.length;
+      art2.style.display = "flex";
+      art.style.transition = "none"; art2.style.transition = "none";
+      art2.style.transform = dir > 0 ? "translateY(100%)" : "translateY(-100%)";
+      void art2.offsetWidth;   // reflow pour poser l'état initial
+      art.style.transition = ""; art2.style.transition = "";
+      art.style.transform = dir > 0 ? "translateY(-100%)" : "translateY(100%)";
+      art2.style.transform = "translateY(0%)";
+      setTimeout(function () {
+        idx.A = nextIdx; renderPost("A", idx.A);
+        $("whenA").textContent = posts.A[idx.A].when;
+        text.scrollTop = 0;
+        art.style.transform = ""; art2.style.display = "none";
+      }, 330);
     }
     function end() {
       if (startY === null) return;
       var wasEngaged = armed !== null && ring.style.display !== "none";
-      var dir = $("arrowA").textContent === "↑" ? 1 : -1;
+      var dir = arrow.textContent === "↑" ? 1 : -1;
       startY = null; armed = null;
       var go = prog >= 1;
       hide();
-      if (go && wasEngaged) navigate("A", dir);
+      if (go && wasEngaged) slide(dir);
     }
     photo.addEventListener("pointerdown", function (e) { begin(e.clientY, true); try { e.target.setPointerCapture(e.pointerId); } catch (err) {} e.preventDefault(); });
     text.addEventListener("pointerdown", function (e) { begin(e.clientY, false); try { e.target.setPointerCapture(e.pointerId); } catch (err) {} });
