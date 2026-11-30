@@ -394,7 +394,7 @@ const CreatePostFormContent: React.FC<CreatePostFormContentProps> = ({
         />
 
         {(uploadedMediaItems.length > 0 || coordinates) && (
-          <div className="space-y-4 p-4 border rounded-md bg-muted">
+          <div className="space-y-4 p-4 border rounded-md bg-muted mb-4">
             <h4 className="text-lg font-semibold">{t('indexPage.contentPreview')}</h4>
             {uploadedMediaItems.map((mediaItem, index) => (
               <div key={index} className="relative">
