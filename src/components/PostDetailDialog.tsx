@@ -268,20 +268,21 @@ const PostDetailDialog: React.FC<PostDetailDialogProps> = ({
             </div>
           </div>
 
+          {/* Only show minimap if there are media items AND coordinates
+              (a post with coordinates but no media shows the map in the media column) */}
+          {post.coordinates && post.media_items && post.media_items.length > 0 && (
+            <div className="mb-4">
+              <h4 className="text-lg font-semibold mb-2">{t('editPostDialog.location')}</h4>
+              <MapComponent coordinates={post.coordinates} className="h-64" />
+            </div>
+          )}
+
           {post.title && (
             <h3 className="text-2xl font-bold mb-2 text-foreground">{post.title}</h3>
           )}
           <p className="text-lg text-foreground whitespace-pre-wrap mb-4 text-justify">
             {post.message}
           </p>
-
-          {/* Only show minimap if there are media items AND coordinates */}
-          {post.coordinates && post.media_items && post.media_items.length > 0 && (
-            <div className="mt-4">
-              <h4 className="text-lg font-semibold mb-2">{t('editPostDialog.location')}</h4>
-              <MapComponent coordinates={post.coordinates} className="h-64" />
-            </div>
-          )}
         </div>
       </DialogContent>
     </Dialog>
