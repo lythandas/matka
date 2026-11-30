@@ -3,7 +3,7 @@ import * as React from "react";
 import { MediaInfo } from "@/types";
 import { useMediaRatios } from "@/hooks/useMediaRatios";
 import { useImagePreload } from "@/hooks/useImagePreload";
-import { blockThumbWidth, THUMB_WIDTHS, thumbnailUrl } from "@/utils/mediaUrls";
+import { blockThumbWidth, THUMB_WIDTHS, currentDialogThumbWidth, thumbnailUrl } from "@/utils/mediaUrls";
 import { cn } from "@/lib/utils";
 import {
   DEFAULT_GAP,
@@ -138,12 +138,13 @@ const PostMediaFrame: React.FC<PostMediaFrameProps> = ({
     [cappedImages],
   );
 
-  // Same slice, dialog-width (w800) variants: what PostDetailDialog shows
-  // when the card is clicked. The fullscreen view alone fetches the original.
+  // Same slice, dialog variants (w800 or w1600 depending on the screen):
+  // what PostDetailDialog shows when the card is clicked. The fullscreen
+  // view alone fetches the original.
   const preloadUrls = React.useMemo(
     () =>
       cappedImages.map((image) =>
-        thumbnailUrl(fullSizeUrl(image), THUMB_WIDTHS.dialog) ?? "",
+        thumbnailUrl(fullSizeUrl(image), currentDialogThumbWidth()) ?? "",
       ),
     [cappedImages],
   );

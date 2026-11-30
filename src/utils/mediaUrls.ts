@@ -4,36 +4,63 @@
  * Widths of the WebP thumbnail variants served by the backend's /thumbs
  * route (backend/src/routes/thumbnailRoutes.ts). Keep in sync with
  * THUMBNAIL_WIDTHS in backend/src/config.ts: the backend only serves these
- * three widths (see the comment there for why it is not a free parameter).
+ * four widths (see the comment there for why it is not a free parameter).
  *
- *  - cardSmall / cardLarge: list & grid cards, picked per rendered block by
- *    blockThumbWidth() — a card never requests w800.
- *  - dialog: the article view (PostDetailDialog). The fullscreen view loads
- *    the original instead — no variant is ever upscaled above display size.
+ *  - cardSmall / cardLarge / dialog / dialogLarge: picked per rendered block
+ *    by blockThumbWidth() — the smallest variant that fills the block.
+ *  - dialog / dialogLarge: the article view (PostDetailDialog), picked by
+ *    dialogThumbWidth(). The fullscreen view loads the original instead.
  */
 export const THUMB_WIDTHS = {
   cardSmall: 200,
   cardLarge: 400,
   dialog: 800,
+  dialogLarge: 1600,
 } as const;
 
 export type ThumbWidth = (typeof THUMB_WIDTHS)[keyof typeof THUMB_WIDTHS];
 
 /**
- * Per-block variant choice for the cards: a block whose physical width
- * (display width × device pixel ratio) fits within 256 px gets w200,
- * anything wider gets w400 — the breakpoint where a 200 px WebP stops being
- * enough pixels for the block it covers. An unknown width (0 — first paint,
- * unmeasured block) falls back to w400: quality-safe.
+ * Per-block variant choice for the cards, in four tiers over the block's
+ * physical width (display width × device pixel ratio): ≤ 256 px → w200,
+ * ≤ 512 → w400, ≤ 1024 → w800, above → w1600 — each tier is the smallest
+ * variant that still fills its block without upscaling. An unknown width
+ * (0 — first paint, unmeasured block) falls back to w400: quality-safe.
  */
 export function blockThumbWidth(
   displayWidth: number,
   dpr: number,
 ): ThumbWidth {
   const physical = displayWidth * (dpr > 0 ? dpr : 1);
-  return physical > 0 && physical <= 256
-    ? THUMB_WIDTHS.cardSmall
-    : THUMB_WIDTHS.cardLarge;
+  if (physical > 0 && physical <= 256) return THUMB_WIDTHS.cardSmall;
+  if (physical <= 0 || physical <= 512) return THUMB_WIDTHS.cardLarge;
+  if (physical <= 1024) return THUMB_WIDTHS.dialog;
+  return THUMB_WIDTHS.dialogLarge;
+}
+
+/**
+ * Variant choice for the article dialog: the media column fills up to ~90vw
+ * of the viewport, so a viewport wider than 1024 physical pixels
+ * (innerWidth × DPR — big desktop, or a DPR3 phone) needs w1600 to keep the
+ * frame sharp; anything smaller gets w800. The fullscreen view loads the
+ * original, never a variant.
+ */
+export function dialogThumbWidth(
+  viewportWidth: number,
+  dpr: number,
+): ThumbWidth {
+  const physical = viewportWidth * (dpr > 0 ? dpr : 1);
+  return physical > 1024 ? THUMB_WIDTHS.dialogLarge : THUMB_WIDTHS.dialog;
+}
+
+/**
+ * Dialog variant for the current environment: reads window at call time
+ * (innerWidth + devicePixelRatio), w800 when window is absent (SSR) or
+ * anything goes wrong.
+ */
+export function currentDialogThumbWidth(): ThumbWidth {
+  if (typeof window === "undefined") return THUMB_WIDTHS.dialog;
+  return dialogThumbWidth(window.innerWidth, window.devicePixelRatio);
 }
 
 /**

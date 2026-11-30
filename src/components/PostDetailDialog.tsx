@@ -14,7 +14,7 @@ import { Post, MediaInfo, Journey } from '@/types';
 import { useTranslation } from 'react-i18next';
 import { getDateFnsLocale } from '@/utils/date-locales';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { thumbnailUrl, THUMB_WIDTHS } from '@/utils/mediaUrls';
+import { thumbnailUrl, currentDialogThumbWidth } from '@/utils/mediaUrls';
 
 interface PostDetailDialogProps {
   post: Post;
@@ -167,12 +167,13 @@ const PostDetailDialog: React.FC<PostDetailDialogProps> = ({
             <>
               {currentMedia?.type === 'image' && currentMedia.urls.large && (
                 <img
-                  // Article view shows the w800 WebP variant; only the
-                  // fullscreen view fetches the original full-resolution
+                  // Article view shows the sharpest WebP variant that fills
+                  // the media column for this screen (w800 or w1600); only
+                  // the fullscreen view fetches the original full-resolution
                   // file (src swaps when isFullScreen toggles).
                   src={isFullScreen
                     ? currentMedia.urls.large
-                    : thumbnailUrl(currentMedia.urls.large, THUMB_WIDTHS.dialog) ?? currentMedia.urls.large}
+                    : thumbnailUrl(currentMedia.urls.large, currentDialogThumbWidth()) ?? currentMedia.urls.large}
                   alt={post.title || t('common.postImage')}
                   className="max-w-full max-h-full object-contain"
                   onError={(e) => {

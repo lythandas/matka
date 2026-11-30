@@ -15,7 +15,7 @@ import MapComponent from './MapComponent'; // Import MapComponent
 import PostActions from './PostActions'; // Import PostActions
 import { useImagePreload } from '@/hooks/useImagePreload';
 import { useInViewOnce } from '@/hooks/useInViewOnce';
-import { thumbnailUrl, THUMB_WIDTHS } from '@/utils/mediaUrls';
+import { thumbnailUrl, THUMB_WIDTHS, currentDialogThumbWidth } from '@/utils/mediaUrls';
 
 interface GridPostCardProps {
   post: Post;
@@ -56,7 +56,7 @@ const GridPostCard: React.FC<GridPostCardProps> = ({
     : undefined;
   const [gridCardRef, gridCardInView] = useInViewOnce<HTMLDivElement>();
   useImagePreload(
-    firstImageUrl ? [thumbnailUrl(firstImageUrl, THUMB_WIDTHS.dialog) ?? firstImageUrl] : [],
+    firstImageUrl ? [thumbnailUrl(firstImageUrl, currentDialogThumbWidth()) ?? firstImageUrl] : [],
     gridCardInView,
   );
 

@@ -120,18 +120,22 @@ Rules that later changes must keep:
   dead (old URL shape now 400s) — one-shot prod cleanup at deploy time:
   `find "$UPLOADS_PATH/thumbs" -name '*.w800.jpg' -o -name '*.w800.png' -delete`
   (disk space only, they are never requested again).
-- **Three widths only** (200/400/800, `THUMBNAIL_WIDTHS` backend /
+- **Four widths only** (200/400/800/1600, `THUMBNAIL_WIDTHS` backend /
   `THUMB_WIDTHS` frontend, env `THUMBNAIL_WIDTHS` overridable): URLs are
   content-addressed, an open width parameter would let anyone spray the disk
-  with variants. Roles: 200/400 are the card variants picked **per rendered
-  block** by `blockThumbWidth` (`block.w × DPR ≤ 256 → w200, else w400`);
-  800 is the article dialog. GridPostCard cells use w400 (no measured cell
-  width). svg/gif redirect to the original. Unprocessable sources fall back
-  to a redirect to the original, never a hard 500. Measured gains vs the old
-  single w800 JPEG: w200 ≈ 3.7 KB, w400 ≈ 10.7 KB, w800 webp ≈ 31 KB
-  (old jpg ≈ 40 KB, original ≈ 6 MB).
-- **Fullscreen-only original**: PostDetailDialog shows the w800 variant and
-  swaps the `<img>` src to the original only while `isFullScreen` is active.
+  with variants. Roles: cards pick **per rendered block** via
+  `blockThumbWidth` (physical block width ≤ 256 → w200, ≤ 512 → w400,
+  ≤ 1024 → w800, above → w1600 — e.g. two photos on a retina desktop get
+  w800 blocks, a single-photo retina card gets w1600); the article dialog
+  picks per screen via `dialogThumbWidth` (viewport × DPR ≤ 1024 → w800,
+  else w1600). GridPostCard cells use w400 (no measured cell width).
+  svg/gif redirect to the original. Unprocessable sources fall back to a
+  redirect to the original, never a hard 500. Measured gains vs the old
+  single w800 JPEG: w200 ≈ 3.7 KB, w400 ≈ 10.7 KB, w800 webp ≈ 31 KB,
+  w1600 ≈ 82 KB (old jpg ≈ 40 KB, original ≈ 6 MB).
+- **Fullscreen-only original**: PostDetailDialog shows the dialog variant
+  (w800/w1600 per screen) and swaps the `<img>` src to the original only
+  while `isFullScreen` is active.
   Error chain everywhere: thumb → original → placeholder.
 - **Public by design**: `/thumbs` sits outside the authenticated scope, same
   model as the `/uploads` static serving (UUID = capability token). Don't put
@@ -143,8 +147,8 @@ Rules that later changes must keep:
   URL before ever showing the placeholder — a frontend deploy ahead of the
   backend degrades to today's behaviour, not to blank cards.
 - **Preloading**: PostMediaFrame/GridPostCard call `useImagePreload` with the
-  **w800 dialog variants** (`thumbnailUrl(large ?? original, 800)` — what
-  PostDetailDialog shows on open), gated on the card being near the viewport
+  **dialog variants** (`thumbnailUrl(large ?? original, currentDialogThumbWidth())`
+  — w800 or w1600 per screen, exactly what PostDetailDialog shows on open), gated on the card being near the viewport
   and scheduled via `requestIdleCallback` (2 s timeout; `setTimeout` fallback
   for Safari). The preloader caps at 2 concurrent low-priority downloads,
   dedups, and never aborts a started download — the viewport gate + cap is
