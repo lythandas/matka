@@ -332,17 +332,21 @@
       else if (armed === "prev") dir = dy < 0 ? -1 : 0;
       if (dir === 0) { hide(); return; }
       prog = Math.abs(dy) / THRESHOLD;
-      // L'article ne bouge pas : seule la flèche voyage dans le sens du
-      // swipe pendant que le cercle se remplit.
-      arrow.style.transform = "translateY(" + (-11 * Math.min(prog, 1) * dir) + "px)";
-      showRing(dir, y);
+      // L'article ne bouge pas : le cercle entier voyage dans le sens du
+      // tir pendant qu'il se remplit (la flèche reste centrée dedans).
+      showRing(dir, dy);
     }
-    function showRing(dir, y) {
+    function showRing(dir, dy) {
       var pr = phone.getBoundingClientRect();
       ring.style.display = "flex";
       ring.style.left = (pr.width / 2 - 26) + "px";
       ring.style.top = (dir > 0 ? pr.height - 90 : 70) + "px";
-      $("arrowA").textContent = dir > 0 ? "↑" : "↓";
+      // Le cercle suit le tir : il monte quand on tire vers le haut
+      // (suivant), descend quand on tire vers le bas (précédent),
+      // dans la limite de ±26 px.
+      var travel = Math.max(-26, Math.min(26, (dy || 0) * 0.25));
+      ring.style.transform = "translateY(" + travel + "px)";
+      arrow.textContent = dir > 0 ? "↑" : "↓";
       setProgress(ring, prog);
       label.style.display = prog >= 1 ? "block" : "none";
       label.textContent = prog >= 1 ? (dir > 0 ? "Article suivant" : "Article précédent") : "Continuer…";
@@ -353,7 +357,7 @@
     }
     function hide() {
       ring.style.display = "none"; label.style.display = "none";
-      arrow.style.transform = ""; prog = 0;
+      ring.style.transform = ""; arrow.style.transform = ""; prog = 0;
     }
     // Transition de validation : l'article courant part dans le sens du
     // swipe, l'article suivant entre depuis le côté opposé.
