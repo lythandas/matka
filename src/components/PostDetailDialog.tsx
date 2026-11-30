@@ -268,7 +268,10 @@ const PostDetailDialog: React.FC<PostDetailDialogProps> = ({
 
         {/* Details Column (Right on large screens, bottom on small screens) —
             full width when there is no media column to sit next to. */}
-        <div className={cn(
+        <div
+          onTouchStart={isMobile && !showMediaColumn ? handleTouchStart : undefined}
+          onTouchEnd={isMobile && !showMediaColumn ? handleTouchEnd : undefined}
+          className={cn(
           "flex flex-col p-4 overflow-y-auto",
           showMediaColumn
             ? "lg:w-1/4 border-t lg:border-t-0 lg:border-l border-border" // Border between sections
