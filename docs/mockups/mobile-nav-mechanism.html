@@ -61,6 +61,7 @@
   .counter { position: absolute; top: 8px; right: 12px; font-size: 10px; color: rgba(255,255,255,.75); }
 
   .textzone { flex: 1; overflow-y: auto; padding: 14px 16px 20px; overscroll-behavior: contain; }
+  #textA { touch-action: none; }   /* option A : le geste texte passe par le JS */
   .textzone h3 { font-size: 18px; margin-bottom: 8px; }
   .textzone p { font-size: 14px; line-height: 1.6; color: #3f3f46; white-space: pre-line; text-align: justify; }
 
@@ -144,17 +145,16 @@
         <span class="arrow" id="arrowA">↑</span>
       </div>
       <div class="ringlabel" id="labelA">Continuer pour changer d'article</div>
-      <div class="hint" id="hintA">tire vers le bas depuis le haut du texte (plus récent) — ou vers le haut depuis le bas (plus ancien)</div>
+      <div class="hint" id="hintA">un coup rapide scroll — un tir lent et maintenu, n'importe où, remplit le cercle</div>
     </div>
     <p class="caption">
-      <b>La navigation ne s'arme qu'en bout de scroll</b> : tirer vers le bas depuis le haut du texte →
-      <b>article plus récent</b> ; tirer vers le haut depuis le bas du texte → <b>article plus ancien</b>.
-      La photo (qui ne scrolle pas) arme directement le cercle, dans les deux sens. Article court sans scroll →
-      les deux bouts sont atteints d'office. Pendant le drag, <b>l'article reste immobile</b> : le cercle voyage
-      dans le sens du tir pendant qu'il se remplit (110 px) ; relâcher avant la fin = rebond, cercle plein =
-      l'article courant glisse hors champ dans le sens du tir et le nouvel article entre par le côté opposé.
-      La zone texte passe en <code>overscroll-behavior: contain</code> : plus jamais de fuite sur la timeline
-      (le bug remonté). <b>Le conflit scroll/navigation disparaît par construction.</b>
+      <b>Le mécanisme fonctionne sur toute la page</b>, photo et texte indistinctement. La différenciation
+      se fait sur le geste : <b>un coup rapide = scroll</b> (le texte suit le doigt en manipulation directe),
+      <b>un tir lent et maintenu = navigation</b> — le cercle se remplit (110 px), voyage dans le sens du tir,
+      et l'article reste immobile. Tir vers le bas → <b>article plus récent</b> ; tir vers le haut →
+      <b>article plus ancien</b>. Cercle plein au relâcher : l'article courant glisse hors champ dans le sens
+      du tir, le nouvel article entre par le côté opposé. Incomplet : rebond. La zone texte passe en
+      <code>overscroll-behavior: contain</code> : plus jamais de fuite sur la timeline (le bug remonté).
     </p>
   </div>
 
@@ -307,31 +307,45 @@
     }, 280);
   }
 
-  /* ---------- OPTION A : traction en bout de scroll (article figé,
-     flèche qui suit le doigt, cercle qui se remplit, transition glissée) ---------- */
+  /* ---------- OPTION A : tir prolongé partout (article figé, cercle qui
+     suit le doigt, scroll différencié par la vitesse du geste) ----------
+     Coup rapide = scroll (le texte suit le doigt en direct).
+     Tir lent et maintenu = navigation : le cercle se remplit. */
   (function () {
     var phone = $("phoneA"), ring = $("ringA"), label = $("labelA"),
         text = $("textA"), photo = $("photoA"), art = $("artA"), art2 = $("artA2"),
         arrow = $("arrowA");
-    var startY = null, armed = null, prog = 0;   // armed: "next" | "prev"
-    function atBottom() { return text.scrollHeight - text.scrollTop - text.clientHeight < 2; }
-    function atTop() { return text.scrollTop < 2; }
+    var startY = null, prog = 0;
+    var mode = null;          // "undecided" | "scroll" | "pull"
+    var lastY = 0, lastT = 0, startScroll = 0;
+    var FLICK = 1.0;          // px/ms au-delà = coup rapide (scroll)
 
     function begin(y, fromPhoto) {
-      startY = y; prog = 0; armed = null;
-      if (fromPhoto || text.scrollHeight <= text.clientHeight + 2) {
-        armed = "photo";   // draggable dans les deux sens
-      } else if (atTop()) armed = "newer";     // tirer vers le bas = plus récent
-      else if (atBottom()) armed = "older";    // tirer vers le haut = plus ancien
+      startY = y; prog = 0;
+      mode = fromPhoto ? "pull" : "undecided";
+      lastY = y; lastT = performance.now();
+      startScroll = text.scrollTop;
     }
     function move(y) {
-      if (startY === null || !armed) return;
+      if (startY === null) return;
+      var now = performance.now();
+      var v = Math.abs(y - lastY) / Math.max(now - lastT, 1);   // px/ms
+      lastY = y; lastT = now;
+      if (mode === "undecided") {
+        // Différenciation scroll / navigation : un coup rapide (flick)
+        // scrolle, un tir lent et soutenu arme le cercle — partout,
+        // photo comme texte, quelle que soit la position du scroll.
+        if (v > FLICK) mode = "scroll";
+        else if (Math.abs(y - startY) > 10) mode = "pull";
+        else return;
+      }
+      if (mode === "scroll") {
+        // Manipulation directe : le texte suit le doigt.
+        text.scrollTop = startScroll - (y - startY);
+        return;
+      }
       var dy = startY - y;                    // positif = doigt vers le haut
-      var dir = 0;                            // +1 = tir vers le haut, -1 = vers le bas
-      if (armed === "photo") dir = dy >= 0 ? 1 : -1;
-      else if (armed === "newer") dir = dy < 0 ? -1 : 0;
-      else if (armed === "older") dir = dy > 0 ? 1 : 0;
-      if (dir === 0) { hide(); return; }
+      var dir = dy >= 0 ? 1 : -1;             // +1 = tir vers le haut, -1 = vers le bas
       prog = Math.abs(dy) / THRESHOLD;
       // L'article ne bouge pas : le cercle entier voyage dans le sens du
       // tir pendant qu'il se remplit (la flèche reste centrée dedans).
@@ -387,14 +401,14 @@
     }
     function end() {
       if (startY === null) return;
-      var wasEngaged = armed !== null && ring.style.display !== "none";
+      var wasPull = mode === "pull" && ring.style.display !== "none";
       var dir = arrow.textContent === "↑" ? 1 : -1;   // sens du tir
-      startY = null; armed = null;
+      startY = null; mode = null;
       var go = prog >= 1;
       hide();
       // Tir vers le haut → article plus ancien (index −1) ;
       // tir vers le bas → article plus récent (index +1).
-      if (go && wasEngaged) slide(dir, dir > 0 ? -1 : 1);
+      if (go && wasPull) slide(dir, dir > 0 ? -1 : 1);
     }
     photo.addEventListener("pointerdown", function (e) { begin(e.clientY, true); try { e.target.setPointerCapture(e.pointerId); } catch (err) {} e.preventDefault(); });
     text.addEventListener("pointerdown", function (e) { begin(e.clientY, false); try { e.target.setPointerCapture(e.pointerId); } catch (err) {} });
