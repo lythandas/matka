@@ -91,12 +91,24 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
+    // Record the start point only for a single-finger touch: a second
+    // finger landing (pinch) must not overwrite it, or the first finger's
+    // touchend would compute its delta against the other finger's start.
+    if (e.touches.length !== 1) return;
     touchStartX.current = e.touches[0].clientX;
     touchStartY.current = e.touches[0].clientY;
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
     if (touchStartX.current === null || touchStartY.current === null) return;
+    // A finger still down means not a completed swipe (end of a pinch):
+    // bail and clear the start point so the remaining finger's touchend
+    // cannot resolve against it either.
+    if (e.touches.length > 0) {
+      touchStartX.current = null;
+      touchStartY.current = null;
+      return;
+    }
     // Deltas computed as start − end (positive = finger up/left = next),
     // per resolveArticleSwipe's convention.
     const dx = touchStartX.current - e.changedTouches[0].clientX;
@@ -119,7 +131,14 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
     ? `${post.author_name} ${post.author_surname}`
     : post.author_name || post.author_username;
 
-  const currentMedia = post.media_items?.[currentMediaIndex];
+  // Effective media index, clamped at render: the [isOpen, post.id]
+  // reset runs after paint, so a post-changing swipe must not render
+  // even one frame pointing past the new post's (shorter) media list.
+  const effectiveMediaIndex = Math.min(
+    currentMediaIndex,
+    Math.max((post.media_items?.length ?? 0) - 1, 0),
+  );
+  const currentMedia = post.media_items?.[effectiveMediaIndex];
   const currentImage = currentMedia?.type === "image" ? currentMedia : undefined;
 
   const hasMedia = Boolean(post.media_items && post.media_items.length > 0);
@@ -260,7 +279,7 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
                           key={idx}
                           className={cn(
                             "h-2 w-2 rounded-full bg-white/50",
-                            idx === currentMediaIndex && "bg-white"
+                            idx === effectiveMediaIndex && "bg-white"
                           )}
                         />
                       ))}
@@ -320,6 +339,14 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
             src={originalUrl || "/placeholder.svg"}
             alt={post.title || t("common.postImage")}
             className="max-w-full max-h-full object-contain"
+            onError={(e) => {
+              // The original (already the src here) failed: placeholder,
+              // same fallback as the article-zone img.
+              const img = e.currentTarget;
+              img.onerror = null;
+              img.src = "/placeholder.svg";
+              showError(t("postDetailDialog.failedToLoadImage"));
+            }}
           />
           <Button
             variant="ghost"
