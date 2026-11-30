@@ -3,7 +3,7 @@ import * as React from "react";
 import { MediaInfo } from "@/types";
 import { useMediaRatios } from "@/hooks/useMediaRatios";
 import { useImagePreload } from "@/hooks/useImagePreload";
-import { thumbnailUrl } from "@/utils/mediaUrls";
+import { blockThumbWidth, THUMB_WIDTHS, thumbnailUrl } from "@/utils/mediaUrls";
 import { cn } from "@/lib/utils";
 import {
   DEFAULT_GAP,
@@ -37,27 +37,35 @@ type ImageInfo = Extract<MediaInfo, { type: "image" }>;
 type VideoInfo = Extract<MediaInfo, { type: "video" }>;
 
 /**
- * Display URL of an image media item, in ListPostCard's preference order —
- * downscaled to the backend's thumbnail variant when the URL maps to one
- * (same aspect ratio, a fraction of the bytes), "" when the item has no URL
- * at all.
+ * URL used to measure a photo's aspect ratio. Any width would do (the
+ * backend only shrinks, never crops, so the ratio is identical) — cardLarge
+ * so a w400 block reuses the same cached fetch for its display.
  */
-function imageUrl(image: ImageInfo): string {
-  return thumbnailUrl(image.urls.medium ?? image.urls.original) ?? "";
+function measurementUrl(image: ImageInfo): string {
+  return (
+    thumbnailUrl(image.urls.medium ?? image.urls.original, THUMB_WIDTHS.cardLarge) ?? ""
+  );
 }
 
 /**
  * Full-resolution URL of an image media item, in PostDetailDialog's
- * preference order — what a click on the card will show, and therefore what
- * the background preloader should warm the browser cache with.
+ * preference order — what the fullscreen view shows.
  */
 function fullSizeUrl(image: ImageInfo): string {
   return image.urls.large ?? image.urls.original ?? image.urls.medium ?? "";
 }
 
-/** Src of a rendered block: a URL-less image shows the placeholder directly. */
-function imageSrc(image: ImageInfo): string {
-  return imageUrl(image) || PLACEHOLDER_SRC;
+/**
+ * Src of a rendered block: w200 or w400 picked from the block's physical
+ * width (display width × DPR) via blockThumbWidth; a URL-less image shows
+ * the placeholder directly.
+ */
+function imageSrc(image: ImageInfo, blockWidth: number, dpr: number): string {
+  const url = image.urls.medium ?? image.urls.original;
+  return (
+    (url ? thumbnailUrl(url, blockThumbWidth(blockWidth, dpr)) : undefined) ||
+    PLACEHOLDER_SRC
+  );
 }
 
 /**
@@ -126,15 +134,17 @@ const PostMediaFrame: React.FC<PostMediaFrameProps> = ({
     return images.slice(0, cap);
   }, [images, width]);
   const measuredUrls = React.useMemo(
-    () => cappedImages.map(imageUrl),
+    () => cappedImages.map(measurementUrl),
     [cappedImages],
   );
 
-  // Same slice, full-resolution URLs: what PostDetailDialog will show when
-  // the card is clicked. Measuring ratios on the thumbnails is correct (the
-  // backend only shrinks, never crops, so the ratio is identical).
+  // Same slice, dialog-width (w800) variants: what PostDetailDialog shows
+  // when the card is clicked. The fullscreen view alone fetches the original.
   const preloadUrls = React.useMemo(
-    () => cappedImages.map(fullSizeUrl),
+    () =>
+      cappedImages.map((image) =>
+        thumbnailUrl(fullSizeUrl(image), THUMB_WIDTHS.dialog),
+      ),
     [cappedImages],
   );
 
@@ -173,6 +183,13 @@ const PostMediaFrame: React.FC<PostMediaFrameProps> = ({
   // path. Photos beyond the block cap stay unloaded — the dialog fetches
   // them on demand (accepted trade: they are behind a "+N" veil anyway).
   useImagePreload(preloadUrls, inView);
+
+  // Physical-pixel multiplier for the per-block variant choice. Read at
+  // render: a DPR change (zoom, monitor move) applies at the next re-render.
+  const devicePixelRatio =
+    typeof window !== "undefined" && window.devicePixelRatio > 0
+      ? window.devicePixelRatio
+      : 1;
 
   React.useEffect(() => {
     const element = frameRef.current;
@@ -246,7 +263,7 @@ const PostMediaFrame: React.FC<PostMediaFrameProps> = ({
               }}
             >
               <img
-                src={imageSrc(images[index])}
+                src={imageSrc(images[index], block.w, devicePixelRatio)}
                 // The post title is announced once per frame: the other
                 // blocks are decorative to a screen reader.
                 alt={index === 0 ? alt : ""}

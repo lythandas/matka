@@ -14,6 +14,7 @@ import { Post, MediaInfo, Journey } from '@/types';
 import { useTranslation } from 'react-i18next';
 import { getDateFnsLocale } from '@/utils/date-locales';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { thumbnailUrl, THUMB_WIDTHS } from '@/utils/mediaUrls';
 
 interface PostDetailDialogProps {
   post: Post;
@@ -166,12 +167,31 @@ const PostDetailDialog: React.FC<PostDetailDialogProps> = ({
             <>
               {currentMedia?.type === 'image' && currentMedia.urls.large && (
                 <img
-                  src={currentMedia.urls.large}
+                  // Article view shows the w800 WebP variant; only the
+                  // fullscreen view fetches the original full-resolution
+                  // file (src swaps when isFullScreen toggles).
+                  src={isFullScreen
+                    ? currentMedia.urls.large
+                    : thumbnailUrl(currentMedia.urls.large, THUMB_WIDTHS.dialog) ?? currentMedia.urls.large}
                   alt={post.title || t('common.postImage')}
                   className="max-w-full max-h-full object-contain"
                   onError={(e) => {
-                    e.currentTarget.src = '/placeholder.svg';
-                    e.currentTarget.onerror = null;
+                    // Failed w800 variant: retry the original before giving
+                    // up on the placeholder (attribute read back: element.src
+                    // is absolute). In fullscreen the src already is the
+                    // original, so it goes straight to the placeholder.
+                    const img = e.currentTarget;
+                    if (!isFullScreen && img.getAttribute('src')?.startsWith('/thumbs/')) {
+                      img.onerror = () => {
+                        img.onerror = null;
+                        img.src = '/placeholder.svg';
+                        showError(t('postDetailDialog.failedToLoadImage'));
+                      };
+                      img.src = currentMedia.urls.large;
+                      return;
+                    }
+                    img.src = '/placeholder.svg';
+                    img.onerror = null;
                     showError(t('postDetailDialog.failedToLoadImage'));
                   }}
                 />

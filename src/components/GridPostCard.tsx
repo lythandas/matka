@@ -15,7 +15,7 @@ import MapComponent from './MapComponent'; // Import MapComponent
 import PostActions from './PostActions'; // Import PostActions
 import { useImagePreload } from '@/hooks/useImagePreload';
 import { useInViewOnce } from '@/hooks/useInViewOnce';
-import { thumbnailUrl } from '@/utils/mediaUrls';
+import { thumbnailUrl, THUMB_WIDTHS } from '@/utils/mediaUrls';
 
 interface GridPostCardProps {
   post: Post;
@@ -48,18 +48,22 @@ const GridPostCard: React.FC<GridPostCardProps> = ({
 
   let mediaElement: React.ReactNode = null;
 
-  // Full-resolution URL of the first image: what PostDetailDialog shows on
-  // click, queued for background preload once the card nears the viewport.
+  // Full-resolution URL of the first image: what the fullscreen view shows.
+  // The background preload warms the dialog variant (w800) once the card
+  // nears the viewport — the original is only fetched on fullscreen.
   const firstImageUrl = firstMedia?.type === 'image'
     ? (firstMedia.urls.large ?? firstMedia.urls.original ?? firstMedia.urls.medium)
     : undefined;
   const [gridCardRef, gridCardInView] = useInViewOnce<HTMLDivElement>();
-  useImagePreload(firstImageUrl ? [firstImageUrl] : [], gridCardInView);
+  useImagePreload(
+    firstImageUrl ? [thumbnailUrl(firstImageUrl, THUMB_WIDTHS.dialog) ?? firstImageUrl] : [],
+    gridCardInView,
+  );
 
   if (firstMedia?.type === 'image') {
     mediaElement = (
       <img
-        src={thumbnailUrl(firstMedia.urls.medium || firstMedia.urls.original) || '/placeholder.svg'}
+        src={thumbnailUrl(firstMedia.urls.medium || firstMedia.urls.original, THUMB_WIDTHS.cardLarge) || '/placeholder.svg'}
         alt={post.title || t('common.postImage')}
         className="object-cover w-full h-full"
         loading="lazy"
