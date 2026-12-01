@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Matka — Mockups mobile : création d'article</title>
+<style>
+  :root {
+    --bg: #050a16;
+    --fg: #eff5ff;
+    --muted: #8b9bb4;
+    --card: #0d1526;
+    --card2: #111b30;
+    --border: #22304d;
+    --primary: #eff5ff;
+    --primary-fg: #0a1220;
+    --accent: #4f8cff;
+    --green: #22c55e;
+    --red: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { background: #02040a; color: var(--fg); font-family: -apple-system, "Segoe UI", Roboto, sans-serif; padding: 32px 40px; }
+  h1 { font-size: 22px; margin-bottom: 6px; }
+  .sub { color: var(--muted); font-size: 14px; margin-bottom: 28px; max-width: 860px; line-height: 1.5; }
+  .row { display: flex; gap: 36px; align-items: flex-start; flex-wrap: wrap; }
+  .mock { flex-shrink: 0; width: 390px; }
+  .caption { margin-top: 14px; width: 390px; }
+  .caption h2 { font-size: 16px; margin-bottom: 6px; }
+  .caption p { color: var(--muted); font-size: 13px; line-height: 1.55; }
+  .rec { color: var(--green); font-weight: 700; }
+
+  .phone {
+    width: 390px; height: 844px; border-radius: 46px; border: 7px solid #1b1d22;
+    background: var(--bg); overflow: hidden; position: relative;
+    box-shadow: 0 24px 60px rgba(0,0,0,.6);
+  }
+  .screen { height: 100%; display: flex; flex-direction: column; position: relative; }
+  .statusbar { flex: none; height: 34px; display: flex; justify-content: space-between; align-items: center; padding: 0 24px; font-size: 12px; font-weight: 600; color: var(--fg); }
+  .scroll { flex: 1; overflow-y: auto; min-height: 0; }
+  .scroll::-webkit-scrollbar { width: 0; }
+
+  .icon { width: 20px; height: 20px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .icon.sm { width: 16px; height: 16px; }
+  .icon.xs { width: 14px; height: 14px; }
+
+  .btn { border: none; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; }
+  .btn.primary { background: var(--primary); color: var(--primary-fg); }
+  .btn.ghost { background: transparent; color: var(--muted); }
+  .btn.outline { background: var(--card2); color: var(--fg); border: 1px solid var(--border); }
+  .btn.icononly { padding: 10px; }
+
+  .toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: 90px; background: #1c2942; border: 1px solid var(--border); color: var(--fg); padding: 10px 18px; border-radius: 999px; font-size: 13px; font-weight: 600; z-index: 40; opacity: 0; transition: opacity .25s; pointer-events: none; display: flex; gap: 8px; align-items: center; }
+  .toast.show { opacity: 1; }
+
+  /* Composeur A */
+  .topbar { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 10px 16px 8px; }
+  .autodraft { flex: none; text-align: center; color: var(--muted); font-size: 11px; padding: 2px 0 6px; }
+  .field { background: transparent; border: none; color: var(--fg); font-family: inherit; outline: none; width: 100%; }
+  .title-input { font-size: 19px; font-weight: 700; padding: 6px 16px; }
+  .title-input::placeholder { color: #55647e; }
+  .date-chip-row { display: flex; gap: 8px; padding: 0 16px 10px; flex-wrap: wrap; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--card2); border: 1px solid var(--border); border-radius: 999px; color: var(--fg); font-size: 12.5px; font-weight: 600; padding: 6px 12px; cursor: pointer; }
+  .chip.muted { color: var(--muted); }
+  .media-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 0 16px; }
+  .media-cell { position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: var(--card); }
+  .media-cell img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .media-x { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 999px; background: rgba(5,10,22,.75); color: #fff; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .add-tile { aspect-ratio: 1; border-radius: 8px; border: 1.5px dashed #38486a; background: var(--card); color: var(--muted); display: flex; flex-direction: column; gap: 4px; align-items: center; justify-content: center; cursor: pointer; font-size: 11px; font-weight: 600; }
+  .story { margin: 12px 16px 4px; background: transparent; border: none; outline: none; color: var(--fg); font-family: inherit; font-size: 15.5px; line-height: 1.55; width: calc(100% - 32px); resize: none; }
+  .story::placeholder { color: #55647e; }
+  .loc-card { margin: 10px 16px 0; border: 1px solid var(--border); background: var(--card); border-radius: 12px; overflow: hidden; }
+  .loc-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-size: 13px; font-weight: 600; }
+  .loc-head .x { margin-left: auto; background: none; border: none; color: var(--red); cursor: pointer; display: flex; }
+  .fakemap { height: 96px; background:
+    radial-gradient(circle at 68% 40%, #16305c 0 18%, transparent 19%),
+    repeating-linear-gradient(0deg, transparent 0 22px, #142241 22px 24px),
+    repeating-linear-gradient(90deg, transparent 0 34px, #142241 34px 36px),
+    #0b1c3a; position: relative; }
+  .fakemap .pin { position: absolute; left: 68%; top: 40%; transform: translate(-50%,-100%); font-size: 20px; }
+  .actionbar { flex: none; display: flex; justify-content: space-around; align-items: center; border-top: 1px solid var(--border); background: var(--bg); padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); }
+  .act { display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--fg); background: none; border: none; font-size: 10.5px; font-weight: 600; cursor: pointer; padding: 4px 10px; }
+  .act .disc { width: 44px; height: 44px; border-radius: 999px; background: var(--card2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; }
+  .act.on .disc { background: #123166; border-color: var(--accent); color: #cfe0ff; }
+
+  /* Sheet B */
+  .sheet-wrap { position: absolute; inset: 0; background: #04070f; }
+  .behind { position: absolute; inset: 0; opacity: .35; padding: 70px 16px; display: flex; flex-direction: column; gap: 14px; }
+  .bcard { height: 130px; border-radius: 14px; background: #101a2e; border: 1px solid #1a2740; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; top: 26px; background: var(--bg); border-radius: 22px 22px 0 0; border-top: 1px solid var(--border); display: flex; flex-direction: column; box-shadow: 0 -18px 50px rgba(0,0,0,.55); }
+  .handle { flex: none; width: 42px; height: 5px; border-radius: 99px; background: #3a4a68; margin: 10px auto 2px; }
+  .sheet-title { flex: none; text-align: center; font-size: 13px; font-weight: 700; color: var(--muted); padding: 4px 0 8px; }
+  .btnrow { flex: none; display: flex; gap: 8px; padding: 0 16px 10px; flex-wrap: wrap; }
+  .btnrow .btn { flex: 1 1 40%; justify-content: center; font-size: 13px; }
+  .sheet-foot { flex: none; display: flex; gap: 10px; padding: 10px 16px 16px; border-top: 1px solid var(--border); }
+  .sheet-foot .btn { flex: 1; justify-content: center; }
+
+  /* Dialog C */
+  .dlg { margin: 24px 14px; border-radius: 16px; background: var(--bg); border: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; flex: 1; min-height: 0; }
+  .dlg-head { flex: none; padding: 16px 18px 8px; }
+  .dlg-head h3 { font-size: 17px; }
+  .dlg-head p { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+  .stack { padding: 4px 16px; }
+  .stack .media-full { position: relative; border-radius: 10px; overflow: hidden; margin-bottom: 10px; max-height: 180px; }
+  .stack .media-full img { width: 100%; height: 180px; object-fit: cover; display: block; }
+  .preview-card { border: 1px solid var(--border); background: var(--card); border-radius: 12px; padding: 12px; margin: 0 16px 12px; }
+  .preview-card h4 { font-size: 14px; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<h1>Création d'un article — vue mobile : 3 propositions</h1>
+<p class="sub">Même contenu (5 photos réelles du voyage local, localisation, brouillon/publish) dans trois mécanismes.
+Toutes les propositions remplacent le dialog actuel (500&nbsp;px, non plein écran) par un plein écran mobile.
+A = composeur natif avec barre d'actions en bas (pouce) et grille de vignettes. B = bottom sheet plein écran (vaul, déjà dans le repo). C = le dialog actuel simplement mis plein écran — pour comparaison, garde les aperçus empilés et les boutons qui se replient.</p>
+
+<div class="row">
+
+  <!-- ═══════════ A : Composeur plein écran ═══════════ -->
+  <div class="mock">
+    <div class="phone" id="phoneA">
+      <div class="screen">
+        <div class="statusbar"><span>9:41</span><span>▮▮▮ ⚡</span></div>
+        <div class="topbar">
+          <button class="btn ghost icononly" onclick="flash('phoneA','Fermeture — brouillon conservé')">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+          <button class="btn ghost" onclick="flash('phoneA','Brouillon enregistré')">Brouillon</button>
+          <button class="btn primary" onclick="flash('phoneA','Article publié ✓')">
+            Publier
+            <svg class="icon sm" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+          </button>
+        </div>
+        <div class="autodraft">Brouillon enregistré à 9:40 · sauvegarde auto</div>
+        <div class="scroll">
+          <input class="field title-input" placeholder="Titre (optionnel)">
+          <div class="date-chip-row">
+            <span class="chip">
+              <svg class="icon xs" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+              1 déc. 2026 · 09:41
+            </span>
+            <span class="chip muted">Voyage au Japon</span>
+          </div>
+          <div class="media-grid" id="gridA"></div>
+          <textarea class="story" rows="5" placeholder="Votre histoire…"></textarea>
+          <div id="locA" style="display:none">
+            <div class="loc-card">
+              <div class="loc-head">
+                <svg class="icon sm" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                Position actuelle · 48.8566, 2.3522
+                <button class="x" onclick="toggleLoc('phoneA','locA',false)">
+                  <svg class="icon sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg>
+                </button>
+              </div>
+              <div class="fakemap"><span class="pin">📍</span></div>
+            </div>
+          </div>
+          <div style="height:14px"></div>
+        </div>
+        <div class="actionbar">
+          <button class="act" onclick="pickMedia('phoneA')">
+            <span class="disc"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg></span>
+            Photos
+          </button>
+          <button class="act" id="gpsA" onclick="toggleLoc('phoneA','locA',true,'gpsA')">
+            <span class="disc"><svg class="icon" viewBox="0 0 24 24"><line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/></svg></span>
+            Ma position
+          </button>
+          <button class="act" onclick="flash('phoneA','Recherche de lieu (comportement actuel)')">
+            <span class="disc"><svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
+            Chercher un lieu
+          </button>
+        </div>
+        <div class="toast" id="toast-phoneA"></div>
+      </div>
+    </div>
+    <div class="caption">
+      <h2>A — Composeur plein écran <span class="rec">(recommandé)</span></h2>
+      <p>Plein écran natif façon app photo/notes. Publier/Brouillon en haut, tout le reste au pouce :
+      barre d'actions collée en bas (photos, GPS, recherche), vignettes en grille 4 par colonne avec retrait
+      direct, date et voyage en chips, indicateur de sauvegarde auto. La recherche de lieu ouvre la zone
+      de recherche existante au-dessus de la barre. Tap « + » pour ajouter, « ✕ » sur une vignette pour retirer, GPS pour poser la localisation.</p>
+    </div>
+  </div>
+
+  <!-- ═══════════ B : Bottom sheet plein écran ═══════════ -->
+  <div class="mock">
+    <div class="phone" id="phoneB">
+      <div class="sheet-wrap">
+        <div class="behind">
+          <div class="bcard"></div><div class="bcard"></div><div class="bcard"></div>
+        </div>
+        <div class="sheet">
+          <div class="statusbar" style="position:absolute;top:0;left:0;right:0"><span>9:41</span><span>▮▮▮ ⚡</span></div>
+          <div class="handle"></div>
+          <div class="sheet-title">Nouvel article</div>
+          <div class="scroll">
+            <input class="field title-input" placeholder="Titre (optionnel)">
+            <div class="date-chip-row">
+              <span class="chip">
+                <svg class="icon xs" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                1 déc. 2026 · 09:41
+              </span>
+            </div>
+            <div class="media-grid" id="gridB"></div>
+            <textarea class="story" rows="4" placeholder="Votre histoire…"></textarea>
+            <div style="height:8px"></div>
+          </div>
+          <div class="btnrow">
+            <button class="btn outline" onclick="pickMedia('phoneB')">
+              <svg class="icon sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+              Ajouter des photos
+            </button>
+            <button class="btn outline" onclick="toggleLoc('phoneB','locB',true)">
+              <svg class="icon sm" viewBox="0 0 24 24"><line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/></svg>
+              Ma position
+            </button>
+            <button class="btn outline" onclick="flash('phoneB','Recherche de lieu (comportement actuel)')">
+              <svg class="icon sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              Chercher un lieu
+            </button>
+          </div>
+          <div id="locB" style="display:none">
+            <div class="loc-card">
+              <div class="loc-head">
+                <svg class="icon sm" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                Position actuelle · 48.8566, 2.3522
+                <button class="x" onclick="toggleLoc('phoneB','locB',false)">
+                  <svg class="icon sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg>
+                </button>
+              </div>
+              <div class="fakemap"><span class="pin">📍</span></div>
+            </div>
+          </div>
+          <div class="sheet-foot">
+            <button class="btn outline" onclick="flash('phoneB','Brouillon enregistré')">
+              <svg class="icon sm" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
+              Brouillon
+            </button>
+            <button class="btn primary" onclick="flash('phoneB','Article publié ✓')">
+              Publier
+              <svg class="icon sm" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+            </button>
+          </div>
+          <div class="toast" id="toast-phoneB"></div>
+        </div>
+      </div>
+    </div>
+    <div class="caption">
+      <h2>B — Bottom sheet plein écran</h2>
+      <p>Même contenu que A mais présenté en sheet (vaul, déjà dans le repo) qui monte du FAB et couvre
+      l'écran — la timeline reste visible/en retrait derrière, glisser la poignée vers le bas referme.
+      Actions en boutons texte au-dessus de la barre Brouillon/Publier. Moins « natif » que A mais
+      réutilise le composant sheet existant.</p>
+    </div>
+  </div>
+
+  <!-- ═══════════ C : Dialog actuel plein écran ═══════════ -->
+  <div class="mock">
+    <div class="phone" id="phoneC">
+      <div class="screen">
+        <div class="statusbar"><span>9:41</span><span>▮▮▮ ⚡</span></div>
+        <div class="scroll" style="display:flex;flex-direction:column;padding-top:10px">
+          <div class="dlg">
+            <div class="dlg-head">
+              <h3>Créer un nouvel article</h3>
+              <p>Partagez vos histoires, photos et expériences de voyage.</p>
+            </div>
+            <div class="scroll">
+              <div class="stack" style="padding:4px 16px">
+                <input class="field title-input" style="font-size:15px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--card)" placeholder="Titre (optionnel)">
+                <div style="height:8px"></div>
+                <button class="chip" style="width:100%;justify-content:center;padding:9px">
+                  <svg class="icon xs" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                  1 déc. 2026 · 09:41
+                </button>
+              </div>
+              <div class="stack" style="padding:0 16px">
+                <textarea class="story" rows="3" style="margin:8px 0 0;border:1px solid var(--border);border-radius:9px;background:var(--card);padding:9px" placeholder="Message…"></textarea>
+              </div>
+              <div class="preview-card">
+                <h4>Aperçu du contenu</h4>
+                <div class="media-full">
+                  <img src="http://localhost:8080/thumbs/0adb70ec-2c90-4dc0-a574-8ff969a35cf4-original.jpg.w400.webp" alt="">
+                  <button class="media-x"><svg class="icon xs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg></button>
+                </div>
+                <div class="media-full">
+                  <img src="http://localhost:8080/thumbs/130a243f-32df-4325-b54a-c6520ab5620c-original.jpg.w400.webp" alt="">
+                  <button class="media-x"><svg class="icon xs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg></button>
+                </div>
+              </div>
+              <div class="btnrow" style="padding:0 16px 10px">
+                <button class="btn outline">Choisir des médias</button>
+                <button class="btn outline">Ma position</button>
+                <button class="btn outline">Chercher un lieu</button>
+              </div>
+            </div>
+            <div class="sheet-foot">
+              <button class="btn outline" onclick="flash('phoneC','Brouillon enregistré')">
+                <svg class="icon sm" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
+                Brouillon
+              </button>
+              <button class="btn primary" onclick="flash('phoneC','Article publié ✓')">Publier</button>
+            </div>
+            <div class="toast" id="toast-phoneC"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="caption">
+      <h2>C — Minimal : dialog actuel plein écran</h2>
+      <p>Le dialog existant, seulement mis plein écran. Les défauts restent : aperçus empilés pleine
+      largeur qui allongent le formulaire, trois boutons qui se replient sur deux lignes, actions loin
+      du pouce. Sert de point de comparaison — le plus rapide à livrer (une classe CSS), le moins
+      confortable à utiliser.</p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var THUMBS = [
+    "d851be34-975b-413f-ae44-1bfe6cea662d",
+    "0adb70ec-2c90-4dc0-a574-8ff969a35cf4",
+    "130a243f-32df-4325-b54a-c6520ab5620c",
+    "386df7b9-f56d-47bb-b24f-6f8a8fcc004a",
+    "4d5614ab-1855-4dac-9360-e6ace3d62d84",
+    "f1a4445e-98bb-4ab4-ab76-f26a2ca9f436",
+    "a86cd4a3-41a2-40c2-a765-f10c1aa38b5d"
+  ];
+  var url = function (id) { return "http://localhost:8080/thumbs/" + id + "-original.jpg.w400.webp"; };
+  var state = { phoneA: 5, phoneB: 5 };
+
+  function xSvg() {
+    var s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    s.setAttribute("class", "icon xs"); s.setAttribute("viewBox", "0 0 24 24");
+    s.innerHTML = '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>';
+    return s;
+  }
+
+  window.renderGrid = function (phone) {
+    try {
+      var grid = document.getElementById("grid" + phone.slice(-1));
+      if (!grid) return;
+      grid.innerHTML = "";
+      var n = state[phone];
+      for (var i = 0; i < n && i < THUMBS.length; i++) {
+        var cell = document.createElement("div");
+        cell.className = "media-cell";
+        var img = document.createElement("img");
+        img.src = url(THUMBS[i]); img.alt = "";
+        var btn = document.createElement("button");
+        btn.className = "media-x";
+        btn.appendChild(xSvg());
+        (function (idx) {
+          btn.addEventListener("click", function () {
+            try { state[phone] = Math.max(0, state[phone] - 1); renderGrid(phone); } catch (e) { console.error(e); }
+          });
+        })(i);
+        cell.appendChild(img); cell.appendChild(btn);
+        grid.appendChild(cell);
+      }
+      var add = document.createElement("button");
+      add.className = "add-tile";
+      add.innerHTML = '<svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Ajouter';
+      add.addEventListener("click", function () {
+        try {
+          if (state[phone] >= THUMBS.length) return;
+          state[phone] = state[phone] + 1;
+          renderGrid(phone);
+          flash(phone, "Photos ajoutées");
+        } catch (e) { console.error(e); }
+      });
+      grid.appendChild(add);
+    } catch (e) { console.error(e); }
+  };
+
+  window.pickMedia = function (phone) {
+    try {
+      if (state[phone] >= THUMBS.length) { flash(phone, "Toutes les photos du voyage sont déjà là"); return; }
+      state[phone] = Math.min(THUMBS.length, state[phone] + 2);
+      renderGrid(phone);
+      flash(phone, "2 photos ajoutées (sélecteur système)");
+    } catch (e) { console.error(e); }
+  };
+
+  window.toggleLoc = function (phone, locId, on, actId) {
+    try {
+      var loc = document.getElementById(locId);
+      if (loc) loc.style.display = on ? "block" : "none";
+      var act = actId && document.getElementById(actId);
+      if (act) act.classList.toggle("on", !!on);
+    } catch (e) { console.error(e); }
+  };
+
+  window.flash = function (phone, msg) {
+    try {
+      var t = document.getElementById("toast-" + phone);
+      if (!t) return;
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(t._timer);
+      t._timer = setTimeout(function () { t.classList.remove("show"); }, 1600);
+    } catch (e) { console.error(e); }
+  };
+
+  renderGrid("phoneA");
+  renderGrid("phoneB");
+})();
+</script>
+</body>
+</html>

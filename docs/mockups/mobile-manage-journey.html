@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Matka — Mockups mobile : administration du voyage</title>
+<style>
+  :root {
+    --bg: #050a16; --fg: #eff5ff; --muted: #8b9bb4;
+    --card: #0d1526; --card2: #111b30; --border: #22304d;
+    --primary: #eff5ff; --primary-fg: #0a1220;
+    --accent: #4f8cff; --green: #22c55e; --red: #ef4444; --amber: #f59e0b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { background: #02040a; color: var(--fg); font-family: -apple-system, "Segoe UI", Roboto, sans-serif; padding: 32px 40px; }
+  h1 { font-size: 22px; margin-bottom: 6px; }
+  .sub { color: var(--muted); font-size: 14px; margin-bottom: 28px; max-width: 860px; line-height: 1.5; }
+  .row { display: flex; gap: 36px; align-items: flex-start; flex-wrap: wrap; }
+  .mock { flex-shrink: 0; }
+  .caption { margin-top: 14px; width: 390px; }
+  .caption h2 { font-size: 16px; margin-bottom: 6px; }
+  .caption p { color: var(--muted); font-size: 13px; line-height: 1.55; }
+  .rec { color: var(--green); font-weight: 700; }
+
+  .phone { width: 390px; height: 844px; border-radius: 46px; border: 7px solid #1b1d22; background: var(--bg); overflow: hidden; position: relative; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+  .screen { height: 100%; display: flex; flex-direction: column; position: relative; }
+  .statusbar { flex: none; height: 34px; display: flex; justify-content: space-between; align-items: center; padding: 0 24px; font-size: 12px; font-weight: 600; }
+  .scroll { flex: 1; overflow-y: auto; min-height: 0; }
+  .scroll::-webkit-scrollbar { width: 0; }
+  .icon { width: 20px; height: 20px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .icon.sm { width: 16px; height: 16px; } .icon.xs { width: 14px; height: 14px; }
+
+  .appbar { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 12px 10px; }
+  .appbar h2 { font-size: 17px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .iconbtn { background: var(--card2); border: 1px solid var(--border); color: var(--fg); border-radius: 999px; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+
+  .section { margin: 0 14px 14px; border: 1px solid var(--border); background: var(--card); border-radius: 14px; padding: 14px; }
+  .section > h3 { font-size: 14.5px; font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+  .section > .hint { color: var(--muted); font-size: 12px; margin-bottom: 12px; }
+  .section.danger { border-color: #5b1f1f; background: #160c0c; }
+  .section.danger > h3 { color: #fca5a5; }
+
+  .field { background: var(--card2); border: 1px solid var(--border); color: var(--fg); font-family: inherit; border-radius: 10px; padding: 10px 12px; font-size: 14.5px; width: 100%; outline: none; }
+  .field::placeholder { color: #55647e; }
+  .label { font-size: 12.5px; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 6px; margin: 12px 0 6px; }
+  .label:first-of-type { margin-top: 0; }
+
+  .switch { width: 46px; height: 27px; border-radius: 99px; background: #2a3a59; position: relative; cursor: pointer; transition: background .2s; flex: none; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 21px; height: 21px; border-radius: 99px; background: #aab8d0; transition: all .2s; }
+  .switch.on { background: var(--green); }
+  .switch.on::after { left: 22px; background: #fff; }
+  .switchrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .switchrow .txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .switchrow .txt b { font-size: 14px; }
+  .switchrow .txt span { font-size: 12px; color: var(--muted); }
+
+  .linkrow { display: flex; gap: 8px; margin-top: 10px; }
+  .linkrow .field { flex: 1; font-size: 12.5px; color: var(--muted); }
+  .iconbtn.sm { width: 42px; height: 42px; border-radius: 10px; }
+
+  .collab { border: 1px solid var(--border); border-radius: 12px; padding: 10px; margin-bottom: 10px; background: var(--card2); }
+  .collab-head { display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 38px; height: 38px; border-radius: 99px; background: #233252; color: #cfe0ff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; flex: none; }
+  .who { min-width: 0; flex: 1; }
+  .who b { font-size: 14px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who span { font-size: 12px; color: var(--muted); }
+  .permrow { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .perm { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; border-radius: 99px; padding: 6px 11px; cursor: pointer; border: 1px solid; user-select: none; }
+  .perm.on { background: rgba(34,197,94,.13); border-color: rgba(34,197,94,.4); color: #86efac; }
+  .perm.off { background: rgba(239,68,68,.08); border-color: rgba(239,68,68,.25); color: #fca5a5; }
+  .owner-tag { font-size: 11px; font-weight: 700; color: var(--amber); border: 1px solid rgba(245,158,11,.35); border-radius: 99px; padding: 3px 9px; }
+
+  .dangerbtn { width: 100%; border: none; border-radius: 10px; padding: 11px; font-family: inherit; font-size: 14px; font-weight: 700; background: #2a1113; color: #fca5a5; border: 1px solid #5b1f1f; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+  .toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: 90px; background: #1c2942; border: 1px solid var(--border); color: var(--fg); padding: 10px 18px; border-radius: 999px; font-size: 13px; font-weight: 600; z-index: 40; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+
+  .overlay { position: absolute; inset: 0; background: rgba(2,4,10,.7); display: none; align-items: center; justify-content: center; z-index: 50; }
+  .overlay.show { display: flex; }
+  .confirm { width: 300px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; text-align: center; }
+  .confirm h4 { font-size: 16px; margin-bottom: 8px; }
+  .confirm p { color: var(--muted); font-size: 13px; line-height: 1.5; margin-bottom: 16px; }
+  .confirm .btns { display: flex; gap: 10px; }
+  .confirm button { flex: 1; border-radius: 10px; border: none; padding: 10px; font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .c-cancel { background: var(--card2); color: var(--fg); border: 1px solid var(--border) !important; }
+  .c-go { background: var(--red); color: #fff; }
+
+  /* Tabs (B) */
+  .tabbar { flex: none; display: flex; border-bottom: 1px solid var(--border); }
+  .tab { flex: 1; text-align: center; font-size: 13.5px; font-weight: 700; color: var(--muted); padding: 11px 0 9px; cursor: pointer; border-bottom: 2px solid transparent; }
+  .tab.on { color: var(--fg); border-bottom-color: var(--primary); }
+  .tabpanel { display: none; }
+  .tabpanel.on { display: block; }
+
+  /* Dialog C */
+  .dlg { margin: 24px 14px; border-radius: 16px; background: var(--bg); border: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; flex: 1; min-height: 0; }
+  .dlg-head { flex: none; padding: 16px 18px 8px; }
+  .dlg-head h3 { font-size: 17px; }
+  .dlg-head p { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+  .old-grid { display: grid; grid-template-columns: 84px 1fr; gap: 10px; align-items: center; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<h1>Administration du voyage — vue mobile : 3 propositions</h1>
+<p class="sub">Même contenu (nom/couleur, partage public + passphrase, collaborateurs avec permissions,
+suppression) dans trois mécanismes. Le problème commun au dialog actuel : 700&nbsp;px non plein écran, colonne
+unique sans fin, permissions en icônes muettes de 28&nbsp;px (aucun tooltip au tactile), suppression noyée en bas.
+A = page de réglages à sections avec permissions en chips libellées. B = onglets avec swipe. C = dialog actuel
+plein écran, seulement la rangée collaborateur réorganisée.</p>
+
+<div class="row">
+
+  <!-- ═══════════ A : Page réglages à sections ═══════════ -->
+  <div class="mock">
+    <div class="phone" id="phoneA">
+      <div class="screen">
+        <div class="statusbar"><span>9:41</span><span>▮▮▮ ⚡</span></div>
+        <div class="appbar">
+          <button class="iconbtn" onclick="flash('phoneA','Retour')">
+            <svg class="icon" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <h2>Voyage au Japon</h2>
+        </div>
+        <div class="scroll">
+          <div class="section">
+            <h3><svg class="icon sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> Général</h3>
+            <div class="hint">Nom et apparence du voyage</div>
+            <input class="field" value="Voyage au Japon">
+            <div class="label">Couleur du thème</div>
+            <div style="display:flex;gap:10px">
+              <span class="dot" style="width:32px;height:32px;border-radius:99px;background:#e11d48;cursor:pointer"></span>
+              <span class="dot" style="width:32px;height:32px;border-radius:99px;background:#16a34a;cursor:pointer"></span>
+              <span class="dot" style="width:32px;height:32px;border-radius:99px;background:#2563eb;cursor:pointer;outline:2px solid #eff5ff;outline-offset:2px"></span>
+              <span class="dot" style="width:32px;height:32px;border-radius:99px;background:#e2e8f0;cursor:pointer"></span>
+            </div>
+          </div>
+
+          <div class="section">
+            <h3><svg class="icon sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> Partage public</h3>
+            <div class="hint">Qui peut voir ce voyage sur son lien public</div>
+            <div class="switchrow">
+              <div class="txt"><b>Voyage public</b><span>Accessible via lien de partage</span></div>
+              <div class="switch on" onclick="toggleSwitch(this,'phoneA','pubA')"></div>
+            </div>
+            <div id="pubA">
+              <div class="linkrow">
+                <input class="field" readonly value="matka.temujin.fr/public-journey/9e4da59d">
+                <button class="iconbtn sm" onclick="flash('phoneA','Lien copié ✓')">
+                  <svg class="icon sm" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                </button>
+              </div>
+              <div class="switchrow" style="margin-top:12px">
+                <div class="txt"><b>Protéger par passphrase</b><span>Le lien demandera le mot de passe</span></div>
+                <div class="switch" onclick="toggleSwitch(this,'phoneA',null)"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section">
+            <h3><svg class="icon sm" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg> Collaborateurs</h3>
+            <div class="hint">Ils peuvent contribuer selon les permissions accordées</div>
+            <input class="field" placeholder="Rechercher un utilisateur…" style="margin-bottom:12px">
+            <div class="collab">
+              <div class="collab-head">
+                <span class="avatar">LS</span>
+                <div class="who"><b>Lucas Saintier</b><span>@lucas</span></div>
+                <span class="owner-tag">Propriétaire</span>
+              </div>
+            </div>
+            <div class="collab">
+              <div class="collab-head">
+                <span class="avatar">MR</span>
+                <div class="who"><b>Marie Robert</b><span>@mrobert</span></div>
+                <button class="iconbtn" style="width:34px;height:34px" onclick="flash('phoneA','Marie retirée (confirmation)')">
+                  <svg class="icon sm" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                </button>
+              </div>
+              <div class="permrow">
+                <span class="perm on" onclick="perm(this)">✓ Publier</span>
+                <span class="perm on" onclick="perm(this)">✓ Modifier</span>
+                <span class="perm off" onclick="perm(this)">✕ Supprimer</span>
+              </div>
+            </div>
+            <div class="collab">
+              <div class="collab-head">
+                <span class="avatar">TK</span>
+                <div class="who"><b>Taro Kato</b><span>@tarok</span></div>
+                <button class="iconbtn" style="width:34px;height:34px" onclick="flash('phoneA','Taro retiré (confirmation)')">
+                  <svg class="icon sm" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                </button>
+              </div>
+              <div class="permrow">
+                <span class="perm on" onclick="perm(this)">✓ Publier</span>
+                <span class="perm off" onclick="perm(this)">✕ Modifier</span>
+                <span class="perm off" onclick="perm(this)">✕ Supprimer</span>
+              </div>
+            </div>
+          </div>
+
+          <div style="height:14px"></div>
+          <div class="section danger">
+            <h3><svg class="icon sm" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3z"/><path d="M12 9v4M12 17h.01"/></svg> Zone de danger</h3>
+            <div class="hint">Action irréversible — tous les articles seront supprimés</div>
+            <button class="dangerbtn" onclick="showConfirm('confA')">
+              <svg class="icon sm" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              Supprimer ce voyage
+            </button>
+          </div>
+          <div style="height:20px"></div>
+        </div>
+        <div class="toast" id="toast-phoneA"></div>
+        <div class="overlay" id="confA">
+          <div class="confirm">
+            <h4>Supprimer ce voyage ?</h4>
+            <p>« Voyage au Japon » et tous ses articles, photos et vidéos seront définitivement supprimés.</p>
+            <div class="btns">
+              <button class="c-cancel" onclick="hideConfirm('confA')">Annuler</button>
+              <button class="c-go" onclick="hideConfirm('confA');flash('phoneA','(suppression réelle en prod)')">Continuer</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="caption">
+      <h2>A — Page de réglages à sections <span class="rec">(recommandé)</span></h2>
+      <p>Plein écran avec barre de retour + nom du voyage. Sections en cartes : Général / Partage public /
+      Collaborateurs / Zone de danger (rouge, isolée en bas — plus un « du plus grave en dernier »).
+      Les permissions deviennent des <b>chips libellées</b> (Publier / Modifier / Supprimer) — lisibles au
+      doigt, un tap pour basculer, vert = accordé, rouge = refusé. Interractif : switches, chips, copie du
+      lien, suppression avec confirmation.</p>
+    </div>
+  </div>
+
+  <!-- ═══════════ B : Onglets avec swipe ═══════════ -->
+  <div class="mock">
+    <div class="phone" id="phoneB">
+      <div class="screen">
+        <div class="statusbar"><span>9:41</span><span>▮▮▮ ⚡</span></div>
+        <div class="appbar">
+          <button class="iconbtn" onclick="flash('phoneB','Retour')">
+            <svg class="icon" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <h2>Voyage au Japon</h2>
+        </div>
+        <div class="tabbar" id="tabbarB">
+          <div class="tab on" data-tab="t-gen" onclick="setTab('B',0)">Général</div>
+          <div class="tab" data-tab="t-share" onclick="setTab('B',1)">Partage</div>
+          <div class="tab" data-tab="t-collab" onclick="setTab('B',2)">Collaborateurs</div>
+        </div>
+        <div class="scroll" id="panelsB">
+          <div class="tabpanel on" id="t-gen">
+            <div class="section" style="margin-top:14px">
+              <h3>Nom du voyage</h3>
+              <div class="hint">Apparence et identité</div>
+              <input class="field" value="Voyage au Japon">
+              <div class="label">Couleur du thème</div>
+              <div style="display:flex;gap:10px">
+                <span class="dot" style="width:32px;height:32px;border-radius:99px;background:#e11d48;cursor:pointer"></span>
+                <span class="dot" style="width:32px;height:32px;border-radius:99px;background:#16a34a;cursor:pointer"></span>
+                <span class="dot" style="width:32px;height:32px;border-radius:99px;background:#2563eb;cursor:pointer;outline:2px solid #eff5ff;outline-offset:2px"></span>
+                <span class="dot" style="width:32px;height:32px;border-radius:99px;background:#e2e8f0;cursor:pointer"></span>
+              </div>
+            </div>
+            <div class="section danger">
+              <h3>Zone de danger</h3>
+              <div class="hint">Irréversible — tous les articles seront supprimés</div>
+              <button class="dangerbtn" onclick="flash('phoneB','Confirmation…')">
+                <svg class="icon sm" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                Supprimer ce voyage
+              </button>
+            </div>
+          </div>
+          <div class="tabpanel" id="t-share">
+            <div class="section" style="margin-top:14px">
+              <h3>Partage public</h3>
+              <div class="hint">Lien de partage et protection</div>
+              <div class="switchrow">
+                <div class="txt"><b>Voyage public</b></div>
+                <div class="switch on" onclick="toggleSwitch(this,'phoneB',null)"></div>
+              </div>
+              <div class="linkrow">
+                <input class="field" readonly value="matka.temujin.fr/public-journey/9e4da59d">
+                <button class="iconbtn sm" onclick="flash('phoneB','Lien copié ✓')">
+                  <svg class="icon sm" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                </button>
+              </div>
+              <div class="switchrow" style="margin-top:12px">
+                <div class="txt"><b>Passphrase</b></div>
+                <div class="switch" onclick="toggleSwitch(this,'phoneB',null)"></div>
+              </div>
+            </div>
+          </div>
+          <div class="tabpanel" id="t-collab">
+            <div class="section" style="margin-top:14px">
+              <h3>Collaborateurs</h3>
+              <div class="hint">Permissions par personne</div>
+              <input class="field" placeholder="Rechercher un utilisateur…" style="margin-bottom:12px">
+              <div class="collab">
+                <div class="collab-head">
+                  <span class="avatar">LS</span>
+                  <div class="who"><b>Lucas Saintier</b><span>@lucas</span></div>
+                  <span class="owner-tag">Propriétaire</span>
+                </div>
+              </div>
+              <div class="collab">
+                <div class="collab-head">
+                  <span class="avatar">MR</span>
+                  <div class="who"><b>Marie Robert</b><span>@mrobert</span></div>
+                  <button class="iconbtn" style="width:34px;height:34px" onclick="flash('phoneB','Marie retirée')">
+                    <svg class="icon sm" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                  </button>
+                </div>
+                <div class="permrow">
+                  <span class="perm on" onclick="perm(this)">✓ Publier</span>
+                  <span class="perm on" onclick="perm(this)">✓ Modifier</span>
+                  <span class="perm off" onclick="perm(this)">✕ Supprimer</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div style="height:20px"></div>
+        </div>
+        <div class="toast" id="toast-phoneB"></div>
+      </div>
+    </div>
+    <div class="caption">
+      <h2>B — Onglets avec swipe</h2>
+      <p>Même structure en plein écran mais répartie en 3 onglets (Général / Partage / Collaborateurs),
+      swipe horizontal pour passer de l'un à l'autre (le geste du carrousel photo). Moins de défilement
+      vertical, mais la zone de danger se retrouve dans l'onglet Général et le swipe horizontal est un
+      geste déjà chargé sur cette app. Onglets cliquables dans le mockup, swipe sur le contenu.</p>
+    </div>
+  </div>
+
+  <!-- ═══════════ C : Dialog actuel plein écran ═══════════ -->
+  <div class="mock">
+    <div class="phone" id="phoneC">
+      <div class="screen">
+        <div class="statusbar"><span>9:41</span><span>▮▮▮ ⚡</span></div>
+        <div class="scroll" style="display:flex;flex-direction:column;padding-top:10px">
+          <div class="dlg">
+            <div class="dlg-head">
+              <h3>Gérer — Voyage au Japon</h3>
+              <p>Modifier les détails et les collaborateurs.</p>
+            </div>
+            <div class="scroll">
+              <div class="section" style="margin:0 14px 12px">
+                <h3>Propriétaire du voyage</h3>
+                <div class="old-grid" style="margin-top:10px">
+                  <span class="avatar">LS</span>
+                  <div><b style="font-size:14px">Lucas Saintier</b><div style="color:var(--muted);font-size:12px">@lucas</div></div>
+                </div>
+                <div class="old-grid">
+                  <span class="label" style="margin:0">Nom</span>
+                  <input class="field" value="Voyage au Japon" style="padding:8px 10px;font-size:13.5px">
+                </div>
+              </div>
+              <div class="section" style="margin:0 14px 12px">
+                <h3>Partage public</h3>
+                <div class="switchrow" style="margin-top:10px">
+                  <div class="txt"><b style="font-size:13.5px">Public</b></div>
+                  <div class="switch on" onclick="toggleSwitch(this,'phoneC',null)"></div>
+                </div>
+                <div class="linkrow">
+                  <input class="field" readonly value="matka.temujin.fr/public-journey/9e4da59d">
+                  <button class="iconbtn sm" onclick="flash('phoneC','Lien copié ✓')">
+                    <svg class="icon sm" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="section" style="margin:0 14px 12px">
+                <h3>Collaborateurs actuels (2)</h3>
+                <div class="collab" style="margin-top:10px">
+                  <div class="collab-head">
+                    <span class="avatar">MR</span>
+                    <div class="who"><b>Marie Robert</b><span>@mrobert</span></div>
+                    <button class="iconbtn" style="width:34px;height:34px" onclick="flash('phoneC','Marie retirée')">
+                      <svg class="icon sm" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                    </button>
+                  </div>
+                  <div class="permrow">
+                    <span class="perm on" onclick="perm(this)">✓ Publier</span>
+                    <span class="perm off" onclick="perm(this)">✕ Modifier</span>
+                    <span class="perm off" onclick="perm(this)">✕ Supprimer</span>
+                  </div>
+                </div>
+              </div>
+              <div class="section danger" style="margin:0 14px 12px">
+                <h3>Zone de danger</h3>
+                <button class="dangerbtn" style="margin-top:10px" onclick="flash('phoneC','Confirmation…')">
+                  <svg class="icon sm" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                  Supprimer ce voyage
+                </button>
+              </div>
+            </div>
+            <div style="flex:none;padding:12px 16px;border-top:1px solid var(--border);display:flex;gap:10px">
+              <button class="btn outline" style="flex:1;justify-content:center;border:1px solid var(--border);border-radius:10px;padding:10px;font-family:inherit;font-size:14px;font-weight:600;background:var(--card2);color:var(--fg);cursor:pointer" onclick="flash('phoneC','Fermer')">Fermer</button>
+            </div>
+          </div>
+        </div>
+        <div class="toast" id="toast-phoneC"></div>
+      </div>
+    </div>
+    <div class="caption">
+      <h2>C — Minimal : dialog actuel plein écran</h2>
+      <p>Le dialog existant passé plein écran, avec la seule réorganisation de la rangée collaborateur :
+      nom + retrait sur une ligne, permissions en chips libellées en dessous (au lieu des icônes muettes
+      28&nbsp;px qui débordent). Structure, libellés « grid-cols-4 » et emplacement de la suppression
+      inchangés. Le moins cher à livrer, garde l'inconvénient du dialogue (pas de retour natif, ordre des
+      sections figé).</p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  window.flash = function (phone, msg) {
+    try {
+      var t = document.getElementById("toast-" + phone);
+      if (!t) return;
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(t._timer);
+      t._timer = setTimeout(function () { t.classList.remove("show"); }, 1600);
+    } catch (e) { console.error(e); }
+  };
+
+  window.toggleSwitch = function (el, phone, revealId) {
+    try {
+      el.classList.toggle("on");
+      if (revealId) {
+        var r = document.getElementById(revealId);
+        if (r) r.style.display = el.classList.contains("on") ? "block" : "none";
+      }
+    } catch (e) { console.error(e); }
+  };
+
+  window.perm = function (el) {
+    try {
+      var on = el.classList.toggle("on");
+      el.classList.toggle("off", !on);
+      el.textContent = (on ? "✓ " : "✕ ") + el.textContent.replace(/^[✓✕]\s/, "");
+    } catch (e) { console.error(e); }
+  };
+
+  window.showConfirm = function (id) {
+    try { var o = document.getElementById(id); if (o) o.classList.add("show"); } catch (e) { console.error(e); }
+  };
+  window.hideConfirm = function (id) {
+    try { var o = document.getElementById(id); if (o) o.classList.remove("show"); } catch (e) { console.error(e); }
+  };
+
+  // Tabs (B) — clic + swipe horizontal sur le contenu
+  window.setTab = function (phone, idx) {
+    try {
+      var bar = document.getElementById("tabbar" + phone);
+      var tabs = bar ? bar.children : [];
+      var panels = ["t-gen", "t-share", "t-collab"];
+      for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle("on", i === idx);
+      for (var j = 0; j < panels.length; j++) {
+        var p = document.getElementById(panels[j]);
+        if (p) p.classList.toggle("on", j === idx);
+      }
+    } catch (e) { console.error(e); }
+  };
+
+  try {
+    var swipeRoot = document.getElementById("panelsB");
+    var sx = null;
+    if (swipeRoot) {
+      swipeRoot.addEventListener("touchstart", function (e) { sx = e.touches[0].clientX; }, { passive: true });
+      swipeRoot.addEventListener("touchend", function (e) {
+        try {
+          if (sx === null) return;
+          var dx = sx - e.changedTouches[0].clientX;
+          sx = null;
+          if (Math.abs(dx) < 60) return;
+          var bar = document.getElementById("tabbarB");
+          var cur = 0;
+          for (var i = 0; i < bar.children.length; i++) if (bar.children[i].classList.contains("on")) cur = i;
+          var next = Math.max(0, Math.min(2, cur + (dx > 0 ? 1 : -1)));
+          if (next !== cur) setTab("B", next);
+        } catch (err) { console.error(err); }
+      });
+      // Souris (drag) pour tester sans téléphone
+      var mdx = null;
+      swipeRoot.addEventListener("mousedown", function (e) { mdx = e.clientX; });
+      window.addEventListener("mouseup", function (e) {
+        try {
+          if (mdx === null) return;
+          var dx = mdx - e.clientX;
+          mdx = null;
+          if (Math.abs(dx) < 60) return;
+          var bar = document.getElementById("tabbarB");
+          var cur = 0;
+          for (var i = 0; i < bar.children.length; i++) if (bar.children[i].classList.contains("on")) cur = i;
+          var next = Math.max(0, Math.min(2, cur + (dx > 0 ? 1 : -1)));
+          if (next !== cur) setTab("B", next);
+        } catch (err) { console.error(err); }
+      });
+    }
+  } catch (e) { console.error(e); }
+})();
+</script>
+</body>
+</html>
