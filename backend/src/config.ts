@@ -42,27 +42,6 @@ export const ALLOWED_ORIGINS = CORS_ORIGIN === '*'
 // Password validation
 export const MIN_PASSWORD_LENGTH = 8;
 
-// ── Map tiles (docker env vars, served to the frontend at runtime) ──
-// Light and dark raster tile URL templates + the provider API key, set in
-// the app container's environment (docker-compose → .env, gitignored, same
-// model as JWT_SECRET). The key is client-side by design (MapTiler free
-// tier, domain-restricted in the provider console), so /api/config serves
-// it publicly. No key → the frontend falls back to OpenStreetMap tiles
-// (darkened by a CSS filter in dark theme).
-export interface MapTilesConfig {
-  light: string;
-  dark: string;
-  key: string;
-}
-
-export const MAP_TILES_CONFIG: MapTilesConfig = {
-  light: (process.env.MAP_TILES_LIGHT || '').trim() ||
-    'https://api.maptiler.com/maps/positron/{z}/{x}/{y}.png',
-  dark: (process.env.MAP_TILES_DARK || '').trim() ||
-    'https://api.maptiler.com/maps/darkmatter/{z}/{x}/{y}.png',
-  key: (process.env.MAP_TILES_KEY || '').trim(),
-};
-
 export function validatePassword(password: string): string | null {
   if (!password || password.length < MIN_PASSWORD_LENGTH) {
     return `Password must be at least ${MIN_PASSWORD_LENGTH} characters long`;

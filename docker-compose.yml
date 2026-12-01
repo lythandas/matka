@@ -21,12 +21,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in your .env file}
       UPLOADS_PATH: /app/uploads
       CORS_ORIGIN: ${CORS_ORIGIN:-*}
-      # Map tiles (light/dark templates + provider key) — served to the
-      # frontend at runtime via GET /api/config. Values live in .env
-      # (gitignored), same model as JWT_SECRET. No key → OSM fallback.
-      MAP_TILES_LIGHT: ${MAP_TILES_LIGHT:-https://api.maptiler.com/maps/positron/{z}/{x}/{y}.png}
-      MAP_TILES_DARK: ${MAP_TILES_DARK:-https://api.maptiler.com/maps/darkmatter/{z}/{x}/{y}.png}
-      MAP_TILES_KEY: ${MAP_TILES_KEY:-}
+
     volumes:
       - ./backend/uploads:/app/uploads
     ports:

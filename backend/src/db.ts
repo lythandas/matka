@@ -161,6 +161,15 @@ const createTables = async (logger: FastifyBaseLogger) => {
         can_delete_posts BOOLEAN DEFAULT FALSE,
         UNIQUE (journey_id, user_id)
       );
+
+      CREATE TABLE IF NOT EXISTS app_settings (
+        key VARCHAR(255) PRIMARY KEY,
+        value TEXT NOT NULL DEFAULT ''
+      );
+
+      INSERT INTO app_settings (key, value)
+        VALUES ('map_tiles_light', ''), ('map_tiles_dark', '')
+        ON CONFLICT (key) DO NOTHING;
     `);
     logger.info('Database tables checked/created successfully');
   } catch (err: unknown) {

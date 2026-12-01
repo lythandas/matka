@@ -1,21 +1,18 @@
 // src/config/mapTiles.ts
 // Map tiles provider, served at runtime by the backend (GET /api/config,
-// backed by backend config.yaml + the maptiler_key docker secret) — nothing
-// is baked into the bundle at build time anymore. One fetch per page load,
-// shared by every MapComponent instance.
+// backed by the admin-configured app_settings table) — nothing is baked
+// into the bundle at build time, and there is no separate key field:
+// when the provider uses one, it is part of the stored URL (client-side
+// by design, protected by the provider's domain restrictions). One fetch
+// per page load, shared by every MapComponent instance.
 import { API_BASE_URL } from '@/config/api';
 
 export interface MapTilesRuntime {
-  /** Light-theme tile URL template ({z}/{x}/{y}, optional {key}). */
+  /** Light-theme tile URL template ({z}/{x}/{y}), provider key included. */
   light: string;
   /** Dark-theme tile URL template. */
   dark: string;
-  /** Provider API key ("" → OpenStreetMap fallback). */
-  key: string;
 }
-
-const DEFAULT_LIGHT = 'https://api.maptiler.com/maps/positron/{z}/{x}/{y}.png';
-const DEFAULT_DARK = 'https://api.maptiler.com/maps/darkmatter/{z}/{x}/{y}.png';
 
 let configPromise: Promise<MapTilesRuntime> | null = null;
 
@@ -27,19 +24,16 @@ export function loadMapTilesConfig(): Promise<MapTilesRuntime> {
         const data = await res.json();
         const tiles = data?.map?.tiles ?? {};
         return {
-          light: (tiles.light || '').trim() || DEFAULT_LIGHT,
-          dark: (tiles.dark || '').trim() || DEFAULT_DARK,
-          key: (tiles.key || '').trim(),
+          light: (tiles.light || '').trim(),
+          dark: (tiles.dark || '').trim(),
         } as MapTilesRuntime;
       })
-      .catch(() => ({ light: DEFAULT_LIGHT, dark: DEFAULT_DARK, key: '' }));
+      .catch(() => ({ light: '', dark: '' }));
   }
   return configPromise;
 }
 
 /** Resolved tile URL for a theme ("light" | "dark"), or "" → OSM fallback. */
 export function resolveTilesUrl(config: MapTilesRuntime, theme: 'light' | 'dark'): string {
-  if (!config.key) return '';
-  const template = theme === 'light' ? config.light : config.dark;
-  return template.replace('{key}', encodeURIComponent(config.key));
+  return theme === 'light' ? config.light : config.dark;
 }

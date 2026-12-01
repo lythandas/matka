@@ -63,8 +63,9 @@ const MapComponent: React.FC<MapComponentProps> = ({
   const tileLayerRef = useRef<L.TileLayer | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
   const { resolvedTheme } = useTheme();
-  // Runtime tiles config (server-side yaml + docker secret, one fetch shared
-  // by every instance). null while loading — the map is created once known.
+  // Runtime tiles config (admin-configured, served by GET /api/config —
+  // one fetch shared by every instance). null while loading — the map is
+  // created once known.
   const [tiles, setTiles] = useState<MapTilesRuntime | null>(null);
   // Bumped when the map instance is (re)created, so the marker/size effects
   // re-run against the new instance (they read mapRef, which is not reactive).
@@ -188,9 +189,9 @@ const MapComponent: React.FC<MapComponentProps> = ({
       ref={mapContainerRef}
       className={cn(
         'w-full h-64 rounded-md relative overflow-hidden z-0',
-        // Darkened-OSM fallback look (no-op when a tile provider is configured,
-        // and only in dark theme — light theme keeps OSM tiles as-is)
-        tiles && !tiles.key && resolvedTheme !== 'light' && 'matka-map-dark',
+        // Darkened-OSM fallback look (no-op when a tile URL is configured,
+        // and only in dark theme — light keeps OSM tiles as-is)
+        tiles && resolvedTheme !== 'light' && !resolveTilesUrl(tiles, 'dark') && 'matka-map-dark',
         className,
       )}
     />

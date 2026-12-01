@@ -14,6 +14,7 @@ import postRoutes from './routes/postRoutes';
 import mediaRoutes from './routes/mediaRoutes';
 import publicJourneyRoutes from './routes/publicJourneyRoutes';
 import configRoutes from './routes/configRoutes';
+import settingsRoutes from './routes/settingsRoutes';
 import thumbnailRoutes from './routes/thumbnailRoutes';
 import uploadRoutes from './routes/uploadRoutes';
 import { authenticate } from './auth';
@@ -47,6 +48,7 @@ fastify.register(async (apiScope) => {
     authenticatedInstance.register(journeyRoutes, { prefix: '/journeys' });
     authenticatedInstance.register(postRoutes, { prefix: '/posts' });
     authenticatedInstance.register(mediaRoutes, { prefix: '/media' });
+    authenticatedInstance.register(settingsRoutes, { prefix: '/settings' });
   });
 }, { prefix: '/api' });
 

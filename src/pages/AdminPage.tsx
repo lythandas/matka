@@ -4,7 +4,9 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Loader2, Plus, ArrowLeft, Trash2, KeyRound, Wrench, Globe } from 'lucide-react'; // Added Wrench and Globe icons
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Loader2, Plus, ArrowLeft, Trash2, KeyRound, Wrench, Globe, Map } from 'lucide-react'; // Added Wrench and Globe icons
 import { useAuth } from '@/contexts/AuthContext';
 import { showError, showSuccess } from '@/utils/toast';
 import { useNavigate } from 'react-router-dom';
@@ -51,7 +53,13 @@ const AdminPage: React.FC = () => {
   const [loadingJourneys, setLoadingJourneys] = useState<boolean>(true); // New state for loading journeys
   const [isManageJourneyDialogOpen, setIsManageJourneyDialogOpen] = useState<boolean>(false); // New state for manage journey dialog
   const [journeyToManage, setJourneyToManage] = useState<Journey | null>(null); // New state for journey to manage
-  const [isDeletingJourney, setIsDeletingJourney] = useState<boolean>(false); // New state for deleting journey
+  const [isDeletingJourney, setIsDeletingJourney] = useState<boolean>(false);
+
+  // Map tiles settings (light/dark tile URL templates, stored server-side
+  // in app_settings — the provider key, if any, is part of the URL).
+  const [mapTiles, setMapTiles] = useState<{ light: string; dark: string }>({ light: '', dark: '' });
+  const [loadingMapTiles, setLoadingMapTiles] = useState<boolean>(true);
+  const [isSavingMapTiles, setIsSavingMapTiles] = useState<boolean>(false); // New state for deleting journey
 
   const fetchUsers = useCallback(async () => {
     if (!token || !currentUser?.isAdmin) {
@@ -104,15 +112,59 @@ const AdminPage: React.FC = () => {
     }
   }, [token, currentUser, t]);
 
+  const fetchMapTiles = useCallback(async () => {
+    if (!token || !currentUser?.isAdmin) {
+      setLoadingMapTiles(false);
+      return;
+    }
+    setLoadingMapTiles(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/settings/map-tiles`, {
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      if (!response.ok) throw new Error(`status ${response.status}`);
+      const data: { light: string; dark: string } = await response.json();
+      setMapTiles({ light: data.light ?? '', dark: data.dark ?? '' });
+    } catch (error) {
+      console.error('Error fetching map tiles settings:', error);
+      showError(t('adminPage.failedToLoadMapTiles'));
+    } finally {
+      setLoadingMapTiles(false);
+    }
+  }, [token, currentUser, t]);
+
+  const handleSaveMapTiles = async () => {
+    if (!token) return;
+    setIsSavingMapTiles(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/settings/map-tiles`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ light: mapTiles.light, dark: mapTiles.dark }),
+      });
+      if (!response.ok) throw new Error(`status ${response.status}`);
+      showSuccess(t('adminPage.mapTilesSaved'));
+    } catch (error) {
+      console.error('Error saving map tiles settings:', error);
+      showError(t('adminPage.failedToSaveMapTiles'));
+    } finally {
+      setIsSavingMapTiles(false);
+    }
+  };
+
   useEffect(() => {
     if (currentUser?.isAdmin) {
       fetchUsers();
       fetchJourneys(); // Fetch journeys when component mounts
+      fetchMapTiles();
     } else {
       showError(t('common.accessDeniedAdminPage')); // Translated error
       navigate('/');
     }
-  }, [currentUser, navigate, fetchUsers, fetchJourneys, t]);
+  }, [currentUser, navigate, fetchUsers, fetchJourneys, fetchMapTiles, t]);
 
   const handleUserCreated = (newUser: User) => {
     setUsers((prev) => [...prev, newUser]);
@@ -144,9 +196,9 @@ const AdminPage: React.FC = () => {
 
       showSuccess(t('common.userDeletedSuccessfully', { username })); // Translated success
       setUsers((prev) => prev.filter((user) => user.id !== userId));
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error deleting user:', error);
-      showError(error.message || t('common.failedToDeleteUser')); // Translated error
+      showError((error as Error).message || t('common.failedToDeleteUser')); // Translated error
     } finally {
       setIsDeletingUser(false);
     }
@@ -190,9 +242,9 @@ const AdminPage: React.FC = () => {
       showSuccess(t('common.journeyDeletedSuccessfully', { journeyName })); // Translated success
       setJourneys((prev) => prev.filter((journey) => journey.id !== journeyId));
       fetchAllJourneysForContext(); // <--- Call to update the context's journey list
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error deleting journey:', error);
-      showError(error.message || t('common.failedToDeleteJourney')); // Translated error
+      showError((error as Error).message || t('common.failedToDeleteJourney')); // Translated error
     } finally {
       setIsDeletingJourney(false);
     }
@@ -535,6 +587,53 @@ const AdminPage: React.FC = () => {
               </Table>
               </div>
             </>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Map tiles settings */}
+      <Card className="mt-8">
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+          <CardTitle className="flex items-center gap-2 text-2xl font-bold">
+            <Map className="h-6 w-6 text-primary" />
+            {t('adminPage.mapTiles')}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {loadingMapTiles ? (
+            <div className="flex justify-center items-center h-24">
+              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            </div>
+          ) : (
+            <div className="space-y-4 max-w-2xl">
+              <p className="text-sm text-muted-foreground">{t('adminPage.mapTilesHelp')}</p>
+              <div className="space-y-2">
+                <Label htmlFor="map-tiles-light">{t('adminPage.mapTilesLight')}</Label>
+                <Input
+                  id="map-tiles-light"
+                  value={mapTiles.light}
+                  onChange={(e) => setMapTiles((prev) => ({ ...prev, light: e.target.value }))}
+                  placeholder="https://api.maptiler.com/maps/positron/{z}/{x}/{y}.png?key=…"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="map-tiles-dark">{t('adminPage.mapTilesDark')}</Label>
+                <Input
+                  id="map-tiles-dark"
+                  value={mapTiles.dark}
+                  onChange={(e) => setMapTiles((prev) => ({ ...prev, dark: e.target.value }))}
+                  placeholder="https://api.maptiler.com/maps/darkmatter/{z}/{x}/{y}.png?key=…"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </div>
+              <Button onClick={handleSaveMapTiles} disabled={isSavingMapTiles} className="hover:ring-2 hover:ring-ring">
+                {isSavingMapTiles && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {t('adminPage.saveMapTiles')}
+              </Button>
+            </div>
           )}
         </CardContent>
       </Card>

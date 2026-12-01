@@ -444,3 +444,28 @@ and ManageAccountDialog — it overlapped the top-bar publish/save button.
   stack `.env`, `docker compose pull && up -d`, then purge the dead
   thumbnail cache: `find backend/uploads/thumbs \( -name '*.w800.jpg'
   -o -name '*.w800.png' \) -delete`.
+
+## v2.0.2 — map tiles config moved to the admin UI (app_settings table)
+
+- Supersedes the v2.0.1 env-var approach: `MAP_TILES_LIGHT` / `MAP_TILES_DARK`
+  / `MAP_TILES_KEY` docker env vars are GONE (compose, .env.example,
+  backend config.ts). The two tile URL templates (light/dark theme) are
+  now admin-configured: new `app_settings` key/value table (created in
+  db.ts, seeded with `map_tiles_light` / `map_tiles_dark` = ''), admin
+  routes `GET/PUT /api/settings/map-tiles` (authenticated scope, admin
+  flag required — 401/403 otherwise), AdminPage has a "Cartes" card with
+  the two URL fields + save.
+- The provider key, when there is one, is part of the stored URL
+  (client-side by design — protect it with domain restrictions in the
+  provider console, e.g. MapTiler → matka.temujin.fr + localhost). There
+  is NO separate key field anywhere: `GET /api/config` (public) serves
+  only `{ map: { tiles: { light, dark } } }` read straight from the
+  table; empty value for a theme → frontend falls back to OSM (CSS
+  dark filter in dark theme). Frontend `src/config/mapTiles.ts` has no
+  key notion; `resolveTilesUrl` returns the template as-is.
+- Local stack note: the local DB has the real MapTiler URLs set in
+  app_settings (for testing); the local .env no longer carries
+  MAP_TILES_KEY.
+- Prod deploy (tamerlan, user-driven): `docker compose pull && up -d`,
+  then paste the two URLs (key included) in AdminPage → Cartes; the
+  MAP_TILES_KEY line can be dropped from the stack .env.
