@@ -55,13 +55,15 @@ function fullSizeUrl(image: ImageInfo): string {
 }
 
 /* ── Gesture tuning ─────────────────────────────────────────────────
- * A quick flick (fast vertical gesture) scrolls the article text
- * natively. A slow, sustained vertical pull anywhere on the view (photo
- * or text) fills the progress ring; a full ring at release navigates:
- * pull down → more recent article, pull up → older article. Horizontal
- * swipes on the photo zone keep switching photos. */
+ * Native scrolling wins wherever the article text can still scroll in
+ * the drag direction. A vertical pull arms ONLY outside the text zone
+ * (photo, header, map stand-in), on text shorter than its container, or
+ * at the text's scroll boundary in the drag direction (Gmail-style
+ * pull-to-refresh arming). An armed pull fills the progress ring; a
+ * full ring at release navigates: pull down → more recent article,
+ * pull up → older article. Horizontal swipes on the photo zone keep
+ * switching photos. */
 const PULL_THRESHOLD = 110; // px of pull for a full ring
-const FLICK_VELOCITY = 1.0; // px/ms above which a gesture is a flick
 const GESTURE_ARM = 10;     // px before an undecided gesture commits to a mode
 const RING_TRAVEL = 26;     // max px the ring drifts with the finger
 const RING_RADIUS = 22;
@@ -74,10 +76,8 @@ interface GestureState {
   mode: GestureMode | null;
   startX: number;
   startY: number;
-  lastY: number;
-  lastT: number;
-  startScroll: number;
-  stolen: boolean; // we preventDefault'ed: the gesture is ours, not native
+  /** The gesture started inside the scrollable text zone. */
+  inText: boolean;
   dir: 1 | -1;
 }
 
@@ -111,7 +111,7 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const textRef = useRef<HTMLDivElement | null>(null);
   const gesture = useRef<GestureState>({
-    mode: null, startX: 0, startY: 0, lastY: 0, lastT: 0, startScroll: 0, stolen: false, dir: 1,
+    mode: null, startX: 0, startY: 0, inText: false, dir: 1,
   });
   const slideActiveRef = useRef(false);
   const slideTimerRef = useRef<number | null>(null);
@@ -249,6 +249,16 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
       }, SLIDE_MS);
     };
 
+    // Whether the text zone can still scroll natively in the finger's
+    // direction (finger up = scrolling down toward the bottom).
+    const canScrollText = (dir: 1 | -1) => {
+      const el = textRef.current;
+      if (!el) return false;
+      return dir > 0
+        ? el.scrollTop < el.scrollHeight - el.clientHeight - 1
+        : el.scrollTop > 0;
+    };
+
     const onTouchStart = (e: TouchEvent) => {
       const g = gesture.current;
       if (e.touches.length !== 1 || slideActiveRef.current || bail(e)) {
@@ -259,54 +269,39 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
       g.mode = "undecided";
       g.startX = e.touches[0].clientX;
       g.startY = e.touches[0].clientY;
-      g.lastY = g.startY;
-      g.lastT = performance.now();
-      g.startScroll = textRef.current?.scrollTop ?? 0;
-      g.stolen = false;
+      // Native scrolling only engages for touches starting INSIDE the
+      // text zone (it scrolls its ancestors, never a sibling below).
+      g.inText = textRef.current?.contains(e.target as Node) ?? false;
       g.dir = 1;
     };
 
     const onTouchMove = (e: TouchEvent) => {
       const g = gesture.current;
       if (g.mode === null || e.touches.length !== 1) return;
-      const y = e.touches[0].clientY;
-      const now = performance.now();
-      const v = Math.abs(y - g.lastY) / Math.max(now - g.lastT, 1);
-      g.lastY = y;
-      g.lastT = now;
       const dxTotal = g.startX - e.touches[0].clientX;
-      const dyTotal = g.startY - y; // + = finger moved up
+      const dyTotal = g.startY - e.touches[0].clientY; // + = finger moved up
 
       if (g.mode === "undecided") {
         if (Math.abs(dxTotal) > Math.abs(dyTotal) && Math.abs(dxTotal) > GESTURE_ARM) {
           g.mode = "horizontal"; // photo swipe; horizontal is never panned natively
           return;
         }
-        if (v > FLICK_VELOCITY) {
-          g.mode = "scroll"; // flick: let native scrolling take it
-          return;
-        }
-        // Slow vertical gesture: it may become a pull — reserve it before
-        // the browser starts scrolling (preventDefault only works early).
-        e.preventDefault();
-        g.stolen = true;
         if (Math.abs(dyTotal) > GESTURE_ARM) {
           const dir: 1 | -1 = dyTotal >= 0 ? 1 : -1;
-          if (canGo(dir)) {
-            g.mode = "pull";
-            g.dir = dir;
+          if (!g.inText || !canScrollText(dir)) {
+            // Outside the text zone, or the text cannot scroll any
+            // further that way: the drag is ours — reserve it before the
+            // browser engages anything (preventDefault only works early).
+            e.preventDefault();
+            if (canGo(dir)) {
+              g.mode = "pull";
+              g.dir = dir;
+            } else {
+              g.mode = "scroll"; // nothing to navigate to that way either
+            }
           } else {
-            g.mode = "scroll"; // nothing to navigate to that way
+            g.mode = "scroll"; // the text scrolls natively, with momentum
           }
-        }
-        return;
-      }
-
-      if (g.mode === "scroll") {
-        // If we stole the gesture before it accelerated, drive the text
-        // scroll ourselves (native scrolling cannot engage mid-gesture).
-        if (g.stolen && textRef.current) {
-          textRef.current.scrollTop = g.startScroll - (y - g.startY);
         }
         return;
       }
@@ -364,6 +359,20 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
+
+  // Preload the next carousel image (the one after the currently viewed
+  // media, wrap-around like the chevrons/dots) so swiping to it is
+  // instant instead of showing a loading gap.
+  useEffect(() => {
+    const items = post.media_items;
+    if (!isOpen || !items || items.length < 2) return;
+    const next = items[(currentMediaIndex + 1) % items.length];
+    if (!next || next.type !== "image") return;
+    const url = thumbnailUrl(fullSizeUrl(next), currentDialogThumbWidth());
+    if (!url) return;
+    const img = new Image();
+    img.src = url;
+  }, [isOpen, post.id, currentMediaIndex]);
 
   // Effective media index, clamped at render: the [isOpen, post.id]
   // reset runs after paint, so a post-changing commit must not render
@@ -439,7 +448,15 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
         </div>
 
         {showPhotoZone && (
-          <div className="relative flex-none bg-black flex items-center justify-center overflow-hidden">
+          // Fixed-height zone (stabilises the article layout: the text
+          // zone keeps its size whatever the photo's aspect ratio —
+          // landscape photos letterbox with black bars instead).
+          <div
+            className={cn(
+              "relative flex-none bg-black flex items-center justify-center overflow-hidden",
+              hasMedia ? "h-[62vh]" : "h-[40vh]",
+            )}
+          >
             {hasMedia ? (
               <>
                 {image && (
@@ -449,7 +466,7 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
                     // original full-resolution file.
                     src={displaySrc}
                     alt={p.title || t("common.postImage")}
-                    className="max-w-full max-h-[62vh] w-auto h-auto object-contain"
+                    className="max-w-full max-h-full w-auto h-auto object-contain"
                     onError={(e) => {
                       // Failed variant: retry the original before giving
                       // up on the placeholder (attribute read back:
@@ -476,7 +493,7 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
                   <video
                     src={media.url}
                     controls
-                    className="max-w-full max-h-[62vh] w-auto h-auto object-contain"
+                    className="max-w-full max-h-full w-auto h-auto object-contain"
                     // Control scrubbing must not resolve as gestures: the
                     // touch handlers bail on video targets anyway, this
                     // keeps React's synthetic handlers out of the way too.
@@ -532,7 +549,7 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
               </>
             ) : (
               // No media but located: the map stands in for the photo
-              p.coordinates && <MapComponent coordinates={p.coordinates} className="w-full h-[40vh]" zoom={12} />
+              p.coordinates && <MapComponent coordinates={p.coordinates} className="w-full h-full" zoom={12} />
             )}
           </div>
         )}
@@ -573,7 +590,7 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
       <div
         ref={rootRef}
         // touch-action pan-y: the text zone scrolls natively (momentum
-        // kept); horizontal swipes and slow pulls are ours to intercept.
+        // kept); horizontal swipes and boundary-armed pulls are ours.
         className="fixed inset-0 z-50 bg-background overflow-hidden"
         style={{ touchAction: "pan-y" }}
       >

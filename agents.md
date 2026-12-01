@@ -174,16 +174,14 @@ Rules that later changes must keep:
   `fullscreenchange` effect; keep new hooks ABOVE that return). Desktop path
   untouched. Parents (Index, PublicJourneyPage) unchanged — same 8 props.
 - `MobileArticleView` = fullscreen photo-first view: header (avatar/date +
-  MapPin icon if localized, no label), **aspect-adaptive photo zone** (no
-  fixed height: the img/video carries `max-h-[62vh] w-auto h-auto
-  object-contain`, so a portrait photo caps at 62vh and a landscape one
-  takes only its natural height — no black letterbox bars, the text zone
-  gets the room back; zone height changing between swiped photos is
-  accepted), chevrons + dots (absolutely positioned, self-adapting),
-  text scrollable below, minimap below the text when the post has media
-  AND coordinates; no media + coordinates → map stands in for the photo
-  in a fixed `h-[40vh]` zone (map is the stand-in, not the hero);
-  text-only → no photo zone at all.
+  MapPin icon if localized, no label), **fixed-height photo zone**
+  (`h-[62vh]`, map stand-in `h-[40vh]`, img/video `object-contain`
+  centered — landscape photos letterbox with black bars; stable layout,
+  see v1.7.1 note below), chevrons + dots (absolutely positioned,
+  self-adapting), text scrollable below, minimap below the text when
+  the post has media AND coordinates; no media + coordinates → map
+  stands in for the photo in a fixed `h-[40vh]` zone (map is the
+  stand-in, not the hero); text-only → no photo zone at all.
 - **Tap-to-open (Index.tsx `handlePostClick`)**: mobile keeps the
   jump-to-post behavior (switch to list + scroll + highlight) ONLY from
   the grid view; from any other view (feed/list, map) a tap opens the
@@ -201,17 +199,19 @@ Rules that later changes must keep:
   programmatic close by the parent orphans the pushed entry (one dead
   back press later). The push is idempotent per open (ref-guarded —
   React StrictMode double-invokes effects in dev).
-- **Vertical navigation = pull-to-navigate ring (v1.7.0)**: a slow,
-  sustained vertical pull ANYWHERE on the view (photo or text — native
-  non-passive listeners on the root) fills a progress ring (threshold
-  110 px) that drifts with the finger; a full ring at release navigates.
-  Pull down = more recent article, pull up = older. A quick flick
-  (> 1 px/ms) scrolls the text instead — that IS the scroll/navigation
-  differentiation (no end-of-scroll arming anymore). The gesture is
-  stolen early via `preventDefault` once vertical+slow is established;
-  a stolen gesture that turns out to be a scroll is driven manually
-  (`textRef.scrollTop`). Bails on `video, .leaflet-container` targets,
-  multi-touch (pinch) and while a slide transition is running.
+- **Vertical navigation = pull-to-navigate ring (v1.7.0)**: a vertical
+  pull fills a progress ring (threshold 110 px) that drifts with the
+  finger; a full ring at release navigates. Pull down = more recent
+  article, pull up = older. Arming is Gmail-style (v1.7.1 — the initial
+  velocity-based "quick flick scrolls" discrimination stole every slow
+  drag and made the text unscrollable): native scrolling wins wherever
+  the text can still scroll in the drag direction; the pull arms only
+  outside the text zone (photo/header/map stand-in), on text shorter
+  than its container, or at the text's scroll boundary in that
+  direction. A scroll that reaches its boundary mid-gesture keeps
+  scrolling (release and pull again to navigate). The armed drag is
+  stolen via `preventDefault`. Bails on `video, .leaflet-container`
+  targets, multi-touch (pinch) and while a slide transition is running.
   On commit: the old post renders as a ghost layer sliding out in the
   pull direction (`mav-out-*` keyframes in globals.css) while the new
   one enters from the opposite side (`mav-in-*`), 340 ms, then the
@@ -220,6 +220,15 @@ Rules that later changes must keep:
   `sortOrder === 'desc' ? -1 : 1`, public page keeps the default -1
   (DESC from API). Prop is optional on PostDetailDialog and
   MobileArticleView, default -1.
+- **Photo zone fixed height (v1.7.1, back to letterboxing)**: the zone
+  is a fixed `h-[62vh]` (map stand-in `h-[40vh]`) with the img/video
+  `object-contain` centered — landscape photos letterbox with black
+  bars. The v1.6.1 aspect-adaptive zone (natural height, no bars) made
+  the article layout jump with each swiped photo's ratio; the user
+  preferred the stable layout over the recovered screen space.
+- **Carousel preload**: the next carousel image (index+1, wrap-around)
+  is preloaded (`new Image()` on the dialog thumbnail variant) whenever
+  the viewed media changes, so swiping to it is instant.
 - **Timeline scroll leak fixed**: `document.body.style.overflow =
   "hidden"` while the view is open (restored on close) — the background
   timeline can no longer be scrolled through the article. The text zone
@@ -244,9 +253,8 @@ Rules that later changes must keep:
   into a `mediaUrls.ts` export before a third copy appears.
 - Known accepted trade-offs: pan-dragging the map stand-in bails out of
   gestures (leaflet) but a pan ending outside the map can resolve as a
-  photo swipe; a flick that begins slow gets stolen and scrolls at
-  finger speed only (no momentum) — release and flick again to regain
-  native scrolling.
+  photo swipe; a scroll that reaches its boundary mid-gesture does not
+  turn into a pull — release and pull again.
 - Mockup: `docs/mockups/mobile-article-view.html` (options A/B/C, real local
   data) and `docs/mockups/mobile-nav-mechanism.html` (the pull-ring
   mechanism, option A retained). Spec:
