@@ -54,7 +54,7 @@ export const MAX_UPLOAD_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
 // Allowed file types: extension -> MIME prefix mapping
 export const ALLOWED_FILE_EXTENSIONS = new Set([
-  'jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'tiff',
+  'jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'tiff', 'heic', 'heif',
   'mp4', 'webm', 'ogg', 'quicktime',
 ]);
 

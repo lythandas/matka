@@ -307,15 +307,23 @@ Publier (draft + can-publish), 4-col media grid, thumb action bar, own
 right-4 top-4) is hidden below md: on CreatePostDialog, EditPostDialog
 and ManageAccountDialog — it overlapped the top-bar publish/save button.
 
-## v1.9.0 — mobile fixes + admin site / account pages
+## v1.9.0/v1.10.0 — mobile fixes + admin site / account pages, HEIC support
 
-- **HEIC upload failure (prod, iPhone)**: `SUPPORTED_IMAGE_TYPES` no
-  longer lists `image/heic,image/heif` — iOS Safari delivers the original
-  HEIC when the accept attribute names it, and the backend (magic-byte
-  sniffing + ALLOWED_FILE_EXTENSIONS) rejects HEIC → every library photo
-  failed with "Unsupported or unrecognized file type". Without heic in
-  accept, iOS transcodes to JPEG automatically. HEIC support is NOT
-  planned server-side (sharp can't decode it either).
+- **HEIC uploads**: HEIC/HEIF (default on iPhone, increasingly standard on
+  Android and recent cameras) is now supported — the backend detects the
+  container by ftyp major brand (heic/heix/hevc/hevx/mif1/msf1, checked
+  BEFORE the generic mp4 'ftyp' test which also matches HEIC) and
+  transcodes to JPEG q90 at upload time (`heic-decode`, pure wasm
+  libheif; sharp re-encode; typings in `src/types/heic-decode.d.ts`
+  because the module is a callable CJS export, not named exports —
+  `import decodeHeic from 'heic-decode'`). Verified live on the local
+  stack: 2.99 MB HEIC → `-original.jpg` in 1.1 s, thumbnails generated.
+  libheif ≥1.16 applies the stored orientation while decoding (the
+  orientation getter is absent from the wasm build, confirming the
+  version). `SUPPORTED_MEDIA_TYPES` (post media inputs) lists
+  image/heic|heif; `SUPPORTED_IMAGE_TYPES` (profile image, cropped
+  client-side in an <img>) deliberately does NOT — only Safari renders
+  HEIC in an <img>.
 - **bodyLimit**: fastify raised 12 MB → 14 MB — media uploads are base64
   JSON (~+33% over the raw 10 MB cap), valid uploads died as 413 at the
   content-type parser. Verified live: 13 MB body parses, 15 MB → 413.

@@ -5,6 +5,8 @@ import { MediaInfo } from '../types';
 import { v4 as uuidv4 } from 'uuid';
 import fs from 'fs/promises';
 import path from 'path';
+import sharp from 'sharp';
+import decodeHeic from 'heic-decode';
 import {
   UPLOADS_PATH,
   MAX_UPLOAD_SIZE_BYTES,
@@ -45,6 +47,21 @@ function detectFileExtension(buffer: Buffer, declaredType: string): string | nul
     const head = buffer.slice(0, Math.min(100, buffer.length)).toString('utf8');
     if (head.includes('<svg') || head.includes('<?xml')) {
       return 'svg';
+    }
+  }
+
+  // HEIC/HEIF containers: ISO-BMFF with 'ftyp' at offset 4 and one of the
+  // HEIF major brands at offset 8. Checked BEFORE the generic mp4 'ftyp'
+  // test below — a HEIC file also matches it and would be stored as .mp4.
+  // iPhone shoots HEIC by default and Android/cameras increasingly do;
+  // the route transcodes these to JPEG after upload (see mediaRoutes).
+  if (buffer.length >= 12) {
+    if (buffer.toString('latin1', 4, 8) === 'ftyp') {
+      const brand = buffer.toString('latin1', 8, 12);
+      if (brand === 'heic' || brand === 'heix' || brand === 'hevc' ||
+          brand === 'hevx' || brand === 'mif1' || brand === 'msf1') {
+        return 'heic';
+      }
     }
   }
 
@@ -98,7 +115,7 @@ export default async function mediaRoutes(fastify: FastifyInstance) {
       return reply.code(400).send({ message: 'File data and type are required' });
     }
 
-    const buffer = Buffer.from(fileBase64, 'base64');
+    let buffer = Buffer.from(fileBase64, 'base64');
 
     if (buffer.length === 0) {
       return reply.code(400).send({ message: 'File is empty' });
@@ -109,9 +126,36 @@ export default async function mediaRoutes(fastify: FastifyInstance) {
     }
 
     // Detect the real file type from magic bytes
-    const detectedExt = detectFileExtension(buffer, fileType);
+    let detectedExt = detectFileExtension(buffer, fileType);
     if (!detectedExt) {
       return reply.code(400).send({ message: 'Unsupported or unrecognized file type' });
+    }
+
+    // HEIC/HEIF (default on iPhone, increasingly standard on Android and
+    // recent cameras): browsers can't render it (except Safari) and sharp
+    // can't decode it, so transcode to JPEG server-side at upload time.
+    // libheif ≥1.16 applies the stored orientation while decoding.
+    if (detectedExt === 'heic') {
+      let decoded: { width: number; height: number; data: Uint8ClampedArray };
+      try {
+        decoded = await decodeHeic({ buffer });
+      } catch (err: unknown) {
+        fastify.log.warn(err, 'HEIC decode failed');
+        return reply.code(400).send({ message: 'Could not decode this HEIC/HEIF image' });
+      }
+      try {
+        buffer = await sharp(
+          Buffer.from(decoded.data.buffer, decoded.data.byteOffset, decoded.data.byteLength),
+          { raw: { width: decoded.width, height: decoded.height, channels: 4 } }
+        ).jpeg({ quality: 90 }).toBuffer();
+      } catch (err: unknown) {
+        fastify.log.warn(err, 'HEIC JPEG re-encode failed');
+        return reply.code(400).send({ message: 'Could not convert this HEIC/HEIF image' });
+      }
+      detectedExt = 'jpg';
+      if (buffer.length > MAX_UPLOAD_SIZE_BYTES) {
+        return reply.code(400).send({ message: `File exceeds maximum size of ${MAX_UPLOAD_SIZE_BYTES / (1024 * 1024)} MB` });
+      }
     }
 
     const mediaId = uuidv4();
