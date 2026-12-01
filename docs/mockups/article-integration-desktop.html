@@ -306,7 +306,7 @@ function ensureMap(el) {
   if (!el || el._map || !el.dataset.lat) return el && el._map;
   const m = L.map(el, {
     center: [+el.dataset.lat, +el.dataset.lng], zoom: +el.dataset.zoom || 14,
-    zoomControl: true, attributionControl: true, dragging: true,
+    zoomControl: false, attributionControl: true, dragging: true,
   });
   L.tileLayer(TILE.url, { attribution: TILE.attr, maxZoom: 19 }).addTo(m);
   if (TILE.filter) el.classList.add('osm-dark');

@@ -36,36 +36,49 @@
 
   /* le flou : fond FIXE de tout l'écran, ne défile jamais, identique partout */
   .bgblur { position: absolute; inset: -6%; z-index: 1; background-size: cover;
-    background-position: center; filter: blur(30px) brightness(.42) saturate(1.15);
-    transition: background-image .4s; }
+    background-position: center; filter: blur(30px) brightness(.42) saturate(1.15); }
   .veil { position: absolute; inset: 0; z-index: 2; background: rgba(5,7,15,.18); }
 
   .scroller { position: absolute; inset: 0; z-index: 3; overflow-y: auto;
     scroll-snap-type: y proximity; }
+  .page { transition: transform .26s cubic-bezier(.2,.7,.3,1), opacity .26s ease; }
 
   /* ---- écran 1 : la photo en scène ---- */
   .heroScreen { height: 100%; position: relative; scroll-snap-align: start;
     display: flex; flex-direction: column; align-items: center; justify-content: center; }
-  .stage { position: relative; max-width: 78%; max-height: 64%; }
-  .stage img { max-width: 100%; max-height: 100%; object-fit: contain;
-    box-shadow: 0 30px 80px rgba(0,0,0,.7); border-radius: 8px; }
-  .pchev { position: absolute; top: 50%; transform: translateY(-50%); width: 36px; height: 36px;
-    border-radius: 50%; background: rgba(5,7,15,.6); color: #fff; border: none; cursor: pointer;
-    display: flex; align-items: center; justify-content: center; font-size: 16px; z-index: 6; }
-  .pchev.l { left: -52px; } .pchev.r { right: -52px; }
-  .pcount { position: absolute; top: -14px; right: -14px; font-size: 11px; color: #fff;
+  .stage { position: relative; display: grid; max-width: 78%; max-height: 64%; }
+  .stage img { grid-area: 1 / 1; max-width: 100%; max-height: 100%; object-fit: contain;
+    box-shadow: 0 30px 80px rgba(0,0,0,.7); border-radius: 8px;
+    transition: opacity .38s ease, transform .38s cubic-bezier(.2,.7,.3,1); }
+  .stage img.enter { opacity: 0; transform: scale(1.035); }
+  .stage img.in { opacity: 1; transform: scale(1); }
+  .pcount { position: absolute; top: -14px; right: -14px; z-index: 6; font-size: 11px; color: #fff;
     background: rgba(0,0,0,.5); border-radius: 999px; padding: 3px 10px; }
-  .dots { display: flex; gap: 6px; justify-content: center; margin-top: 14px; }
-  .dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.4);
-    cursor: pointer; }
-  .dots i.on { background: #fff; }
-  .capbar { margin-top: 26px; text-align: center; }
+
+  /* chevrons fantômes : n'apparaissent qu'au survol de la photo */
+  .pchev { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 56px;
+    border: none; background: transparent; color: #fff; cursor: pointer; z-index: 6;
+    font-size: 30px; line-height: 1; display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity .22s ease, transform .22s ease;
+    text-shadow: 0 2px 10px rgba(0,0,0,.8); }
+  .stage:hover .pchev { opacity: .85; pointer-events: auto; }
+  .pchev:hover { opacity: 1 !important; transform: translateY(-50%) scale(1.15); }
+  .pchev.l { left: -56px; } .pchev.r { right: -56px; }
+
+  /* barre de segments façon stories */
+  .segs { display: flex; gap: 5px; width: min(420px, 56%); margin-top: 16px; }
+  .segs i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.32);
+    cursor: pointer; transition: background .2s; }
+  .segs i:hover { background: rgba(255,255,255,.6); }
+  .segs i.on { background: #fff; }
+
+  .capbar { margin-top: 22px; text-align: center; }
   .capbar h2 { font-size: 22px; text-shadow: 0 2px 12px rgba(0,0,0,.6); }
   .capbar .meta { font-size: 12px; color: #cbd5e1; margin-top: 5px; display: flex; gap: 14px;
     justify-content: center; text-shadow: 0 1px 8px rgba(0,0,0,.6); }
   .capbar .meta span { display: inline-flex; align-items: center; gap: 5px; }
   .capbar .meta svg { width: 12px; height: 12px; }
-  .scrollhint { position: absolute; bottom: 14px; right: 60px; font-size: 12px; color: #cbd5e1;
+  .scrollhint { position: absolute; bottom: 46px; right: 60px; font-size: 12px; color: #cbd5e1;
     display: flex; align-items: center; gap: 6px; animation: bob 1.8s ease-in-out infinite; }
   @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
 
@@ -96,12 +109,25 @@
     text-align: justify; hyphens: auto; text-shadow: 0 1px 10px rgba(0,0,0,.5); }
   .mnavhint { margin-top: 34px; font-size: 12px; color: #cbd5e1; text-align: center; }
 
-  .navarrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 30;
-    width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border);
-    background: rgba(11,18,32,.8); color: var(--fg); font-size: 20px; cursor: pointer;
-    display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
-  .navarrow:hover { background: var(--accent); border-color: var(--accent); }
-  .navarrow.l { left: 14px; } .navarrow.r { right: 14px; }
+  /* ---- navigation article : zones latérales au survol + pilule de progression ---- */
+  .hotzone { position: absolute; top: 0; bottom: 0; width: 15%; z-index: 30; cursor: pointer; }
+  .hotzone.l { left: 0; } .hotzone.r { right: 0; }
+  .hotzone::after { content: '‹'; position: absolute; top: 50%; transform: translateY(-50%) translateX(6px);
+    width: 40px; height: 40px; border-radius: 50%; font-size: 20px; color: var(--fg);
+    background: rgba(11,18,32,.72); border: 1px solid var(--border); backdrop-filter: blur(6px);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; transition: opacity .25s ease, transform .25s ease; }
+  .hotzone.r::after { content: '›'; transform: translateY(-50%) translateX(-6px); right: 26px; }
+  .hotzone.l::after { left: 26px; }
+  .hotzone:hover::after { opacity: 1; transform: translateY(-50%) translateX(0); }
+  .pill { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 30;
+    display: flex; align-items: center; gap: 4px; padding: 4px 8px;
+    background: rgba(11,18,32,.72); border: 1px solid var(--border); border-radius: 999px;
+    backdrop-filter: blur(6px); font-size: 12px; color: var(--muted); }
+  .pill button { border: none; background: transparent; color: var(--fg); cursor: pointer;
+    width: 24px; height: 24px; border-radius: 50%; font-size: 14px; display: flex;
+    align-items: center; justify-content: center; }
+  .pill button:hover { background: var(--accent); }
   .winclose { position: absolute; top: 14px; right: 16px; z-index: 40; font-size: 14px; color: var(--muted);
     border: 1px solid var(--border); background: rgba(11,18,32,.8); border-radius: 999px;
     padding: 5px 12px; cursor: pointer; }
@@ -111,14 +137,13 @@
 </style>
 </head>
 <body>
-<h1>Desktop — immersif continu : un seul flou, le contenu monte par-dessus</h1>
+<h1>Desktop — immersif continu, nav moderne : photos au survol, articles aux bords</h1>
 <p class="sub">
-  <b>Un seul fond flouté, fixe, identique du haut en bas.</b> L'écran s'ouvre sur la photo en scène
-  (titre + date en dessous, comme D3). On scrolle ↓ — la photo s'éloigne vers le haut et
-  <b>la carte puis le texte montent par-dessus le même flou</b>, sans rupture visuelle, sans feuille
-  opaque. <b>Flèches latérales = article précédent / suivant</b>, chevrons sur la photo = photos.
-  Tuiles MapTiler « darkmatter » (clé locale gitignorée), fallback OSM assombri sans clé,
-  photos de la stack locale.
+  <b>Un seul fond flouté, fixe, identique du haut en bas.</b> On scrolle ↓ — la photo s'éloigne et
+  <b>la carte puis le texte montent par-dessus le même flou</b>. <b>Photos&nbsp;:</b> survolez la photo —
+  chevrons fantômes + barre de segments façon stories, crossfade au changement (position de lecture conservée).
+  <b>Articles&nbsp;:</b> survolez les bords gauche/droit de l'écran (zones chaudes), pilule « n / total » en bas,
+  ou clavier ← → — toute la scène glisse et se fond. Tuiles MapTiler « darkmatter », fallback OSM assombri.
 </p>
 
 <div class="win" id="winMix">
@@ -126,31 +151,35 @@
   <div class="bgblur" id="mixBg"></div>
   <div class="veil"></div>
   <div class="scroller" id="scroller">
-    <div class="heroScreen">
-      <div class="stage">
-        <img id="mixImg" alt="">
-        <span class="pcount" id="mixCount"></span>
-        <button class="pchev l" id="pchevL" title="photo précédente">‹</button>
-        <button class="pchev r" id="pchevR" title="photo suivante">›</button>
+    <div class="page" id="page">
+      <div class="heroScreen">
+        <div class="stage" id="stage">
+          <span class="pcount" id="mixCount"></span>
+          <button class="pchev l" id="pchevL" title="photo précédente">‹</button>
+          <button class="pchev r" id="pchevR" title="photo suivante">›</button>
+        </div>
+        <div class="segs" id="mixSegs"></div>
+        <div class="capbar">
+          <h2 id="mixTitle"></h2>
+          <div class="meta" id="mixMeta"></div>
+        </div>
+        <div class="scrollhint">↓ texte &amp; localisation</div>
       </div>
-      <div class="dots" id="mixDots"></div>
-      <div class="capbar">
-        <h2 id="mixTitle"></h2>
-        <div class="meta" id="mixMeta"></div>
-      </div>
-      <div class="scrollhint">↓ texte &amp; localisation</div>
+      <div class="snapTop"></div>
+      <div class="flowInner" id="mixFlow"></div>
     </div>
-    <div class="snapTop"></div>
-    <div class="flowInner" id="mixFlow"></div>
   </div>
-  <button class="navarrow l">‹</button><button class="navarrow r">›</button>
+  <div class="hotzone l" id="hzL" title="article précédent"></div>
+  <div class="hotzone r" id="hzR" title="article suivant"></div>
+  <div class="pill"><button id="pillL">‹</button><span id="pillCount"></span><button id="pillR">›</button></div>
   <button class="winclose">✕</button>
 </div>
 
-<p class="caption"><b>Lisibilité&nbsp;:</b> le flou est assombri (brightness .42) et un léger voile
-uniforme couvre tout l'écran — le texte et la carte glissent dessus avec un filet d'ombre.
-La carte garde son cadre arrondi (objet plein) mais flotte sur le même fond. Le titre revient en tête
-du flux pour rester visible pendant la lecture.</p>
+<p class="caption"><b>Photos&nbsp;:</b> rien n'apparaît tant qu'on ne survole pas la photo — puis chevrons
+transparents (grandes zones cliquables) et segments fins, crossfade 380 ms + très léger zoom d'entrée,
+photo suivante préchargée. <b>Articles&nbsp;:</b> les bords de l'écran sont des zones chaudes (chevron flottant
+au survol seulement), pilule de progression cliquable en bas au centre, clavier ← → ; la scène entière
+glisse latéralement puis laisse entrer la suivante par le côté opposé.</p>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="maptiler-key.js"></script>
@@ -190,7 +219,7 @@ function ensureMap(el) {
   if (!el || el._map) return el && el._map;
   const m = L.map(el, {
     center: [+el.dataset.lat, +el.dataset.lng], zoom: 14,
-    zoomControl: true, attributionControl: true, dragging: true,
+    zoomControl: false, attributionControl: true, dragging: true,
   });
   L.tileLayer(TILE.url, { attribution: TILE.attr, maxZoom: 19 }).addTo(m);
   if (TILE.filter) el.classList.add('osm-dark');
@@ -201,45 +230,87 @@ function ensureMap(el) {
   return m;
 }
 
-let mi = 0, mp = 0;
+const stage = document.getElementById('stage');
+const scroller = document.getElementById('scroller');
+
+/* photos : crossfade + préchargement de la suivante */
+function setPhoto(a, i) {
+  const url = th(a.photos[i]);
+  const old = stage.querySelector('img');
+  const img = document.createElement('img');
+  img.src = url; img.alt = ''; img.className = 'enter';
+  stage.appendChild(img);
+  requestAnimationFrame(() => requestAnimationFrame(() => img.classList.add('in')));
+  setTimeout(() => { stage.querySelectorAll('img').forEach(el => { if (el !== img) el.remove(); }); }, 480);
+  if (old && old.src === url) { img.remove(); return; } /* même photo : rien à animer */
+  document.getElementById('mixBg').style.backgroundImage = `url("${url}")`;
+  document.getElementById('mixCount').textContent = `${i + 1}/${a.photos.length}`;
+  document.getElementById('mixSegs').innerHTML =
+    a.photos.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
+  document.querySelectorAll('#mixSegs i').forEach((s, k) => s.addEventListener('click', () => {
+    mp = k; setPhoto(ARTICLES[mi], k);
+  }));
+  new Image().src = th(a.photos[(i + 1) % a.photos.length]); /* preload next */
+}
+
+let mi = 0, mp = 0, navBusy = false;
 function render(resetScroll = true) {
   const a = ARTICLES[mi];
   mp = Math.min(mp, a.photos.length - 1);
-  if (resetScroll) document.getElementById('scroller').scrollTop = 0;
-  document.getElementById('mixBg').style.backgroundImage = `url("${th(a.photos[mp])}")`;
-  document.getElementById('mixImg').src = th(a.photos[mp]);
-  document.getElementById('mixCount').textContent = `${mp + 1}/${a.photos.length}`;
+  if (resetScroll) scroller.scrollTop = 0;
+  setPhoto(a, mp);
   document.getElementById('mixTitle').textContent = a.title;
   document.getElementById('mixMeta').innerHTML =
     `<span>🗓 ${a.date}</span>${a.loc ? `<span>${pinSvg}${a.loc}</span>` : ''}<span>${a.idx}/${a.n}</span>`;
-  document.getElementById('mixDots').innerHTML =
-    a.photos.map((_, i) => `<i class="${i === mp ? 'on' : ''}"></i>`).join('');
-  document.querySelectorAll('#mixDots i').forEach((d, i) => d.addEventListener('click', () => {
-    mp = i; render();
-  }));
+  document.getElementById('pillCount').textContent = `${a.idx} / ${a.n}`;
   document.getElementById('mixFlow').innerHTML = `
     <div class="mchips"><span class="chip">🗓 ${a.date}</span>${a.loc ? `<span class="chip">${pinSvg}${a.loc}</span>` : ''}</div>
     <h2>${a.title}</h2>
     ${a.loc ? `<div class="mapcard"><div class="map" data-lat="${a.lat}" data-lng="${a.lng}"></div><div class="locchip">${pinSvg}${a.loc}</div></div>` : ''}
     <p class="mtext">${a.text}</p>
-    <div class="mnavhint">‹ › flèches latérales = article précédent / suivant · chevrons sur la photo = photos</div>`;
+    <div class="mnavhint">bords de l'écran ou ← → = articles · survol de la photo = photos</div>`;
   ensureMap(document.querySelector('#mixFlow .map'));
 }
 
-/* chevrons sur la photo : photos uniquement (wrap), la position de lecture est conservée */
-document.getElementById('pchevL').addEventListener('click', () => {
-  mp = (mp - 1 + ARTICLES[mi].photos.length) % ARTICLES[mi].photos.length; render(false);
+/* chevrons photo : wrap dans l'article, position de lecture conservée */
+document.getElementById('pchevL').addEventListener('click', e => {
+  e.stopPropagation();
+  mp = (mp - 1 + ARTICLES[mi].photos.length) % ARTICLES[mi].photos.length;
+  setPhoto(ARTICLES[mi], mp);
 });
-document.getElementById('pchevR').addEventListener('click', () => {
-  mp = (mp + 1) % ARTICLES[mi].photos.length; render(false);
+document.getElementById('pchevR').addEventListener('click', e => {
+  e.stopPropagation();
+  mp = (mp + 1) % ARTICLES[mi].photos.length;
+  setPhoto(ARTICLES[mi], mp);
 });
 
-/* flèches latérales : articles uniquement */
-document.querySelector('#winMix .navarrow.l').addEventListener('click', () => {
-  mi = (mi - 1 + ARTICLES.length) % ARTICLES.length; mp = 0; render();
-});
-document.querySelector('#winMix .navarrow.r').addEventListener('click', () => {
-  mi = (mi + 1) % ARTICLES.length; mp = 0; render();
+/* articles : zones chaudes + pilule + clavier, scène glissée puis fondue */
+function navArticle(dir) {
+  if (navBusy) return;
+  navBusy = true;
+  const page = document.getElementById('page');
+  page.style.transform = `translateX(${-42 * dir}px)`;
+  page.style.opacity = '0';
+  setTimeout(() => {
+    mi = (mi + dir + ARTICLES.length) % ARTICLES.length; mp = 0;
+    render();
+    page.style.transition = 'none';
+    page.style.transform = `translateX(${42 * dir}px)`;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      page.style.transition = '';
+      page.style.transform = '';
+      page.style.opacity = '';
+      navBusy = false;
+    }));
+  }, 260);
+}
+document.getElementById('hzL').addEventListener('click', () => navArticle(-1));
+document.getElementById('hzR').addEventListener('click', () => navArticle(1));
+document.getElementById('pillL').addEventListener('click', () => navArticle(-1));
+document.getElementById('pillR').addEventListener('click', () => navArticle(1));
+window.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft') navArticle(-1);
+  if (e.key === 'ArrowRight') navArticle(1);
 });
 
 render();
