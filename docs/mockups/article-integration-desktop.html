@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matka — intégration carte & refonte vue article desktop</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root {
+    --bg: #05070f; --bg2: #0b1220; --fg: #f1f5f9; --muted: #94a3b8;
+    --border: #1e293b; --accent: #6366f1;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #02030a; color: var(--fg);
+    padding: 32px 24px 64px; display: flex; flex-direction: column; align-items: center; gap: 18px;
+  }
+  h1 { font-size: 20px; }
+  h2.section { font-size: 16px; margin-top: 26px; color: var(--fg); }
+  .sub { color: var(--muted); font-size: 13px; max-width: 980px; line-height: 1.6; text-align: center; }
+  .sub b { color: var(--fg); }
+  .row { display: flex; gap: 36px; flex-wrap: wrap; justify-content: center; }
+  .opt { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .opt h3 { font-size: 14.5px; }
+  .opt .tag { font-size: 11px; color: var(--muted); font-weight: 400; }
+  .caption { font-size: 12.5px; color: var(--muted); max-width: 340px; line-height: 1.55; }
+  .caption b { color: var(--fg); }
+
+  .phone {
+    width: 340px; height: 720px; border-radius: 36px; border: 8px solid #1c1c1e;
+    overflow: hidden; position: relative; background: var(--bg);
+    box-shadow: 0 18px 40px rgba(0,0,0,.5); user-select: none; touch-action: pan-y;
+  }
+  .track { display: flex; height: 100%; width: 100%;
+    transition: transform .3s cubic-bezier(.22,.9,.3,1); }
+  .article { flex: 0 0 100%; width: 100%; display: flex; flex-direction: column; }
+
+  .ahead { display: flex; align-items: center; gap: 8px; padding: 14px 14px 10px; flex: none;
+    flex-wrap: wrap; }
+  .chip {
+    font-size: 11px; color: var(--muted); background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 999px; padding: 3px 10px; display: inline-flex; align-items: center; gap: 5px;
+    white-space: nowrap; cursor: default;
+  }
+  .chip svg { width: 11px; height: 11px; }
+  .chip.loc { color: var(--fg); cursor: pointer; }
+  .chip.loc svg { color: var(--accent); }
+  .close { font-size: 14px; color: var(--muted); padding: 3px 9px; margin-left: auto; cursor: pointer;
+    border: 1px solid var(--border); border-radius: 999px; line-height: 1; }
+
+  .col { flex: 1; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+    scrollbar-width: none; }
+  .col::-webkit-scrollbar { display: none; }
+
+  .hero { position: relative; flex: none; background: #000; overflow: hidden; height: 300px; }
+  .carou { display: flex; height: 100%; transition: transform .25s cubic-bezier(.22,.9,.3,1); }
+  .slide { flex: 0 0 100%; position: relative; height: 100%; }
+  .slide img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .dots { position: absolute; bottom: 10px; left: 0; right: 0; display: flex; gap: 5px; justify-content: center; z-index: 5; }
+  .dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.45); cursor: pointer; }
+  .dots i.on { background: #fff; }
+  .pcount { position: absolute; top: 8px; right: 10px; font-size: 10px; color: rgba(255,255,255,.8);
+    background: rgba(0,0,0,.45); border-radius: 999px; padding: 2px 8px; z-index: 5; }
+  .chev { position: absolute; top: 50%; transform: translateY(-50%); width: 30px; height: 30px;
+    border-radius: 50%; background: rgba(5,7,15,.55); color: #fff; border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; font-size: 14px; z-index: 5; }
+  .chev.l { left: 8px; } .chev.r { right: 8px; }
+
+  /* ---- carte (style A+B retenus) ---- */
+  .mapcard { position: relative; margin: 12px 14px 0; height: 220px; border-radius: 16px;
+    overflow: hidden; border: 1px solid var(--border); flex: none; }
+  .mapcard .leaflet-container { background: #0d1526; }
+  .locchip {
+    position: absolute; top: 10px; left: 10px; z-index: 500;
+    background: rgba(5,7,15,.85); border: 1px solid var(--border); border-radius: 10px;
+    padding: 6px 10px; font-size: 11.5px; color: var(--fg);
+    display: flex; align-items: center; gap: 6px; backdrop-filter: blur(4px);
+  }
+  .locchip svg { width: 12px; height: 12px; color: var(--accent); }
+  .locchip small { color: var(--muted); font-size: 10px; }
+
+  .mapcard.collapsible { height: 0; margin: 0 14px; transition: height .3s cubic-bezier(.22,.9,.3,1), margin .3s; }
+  .mapcard.collapsible.open { height: 220px; margin: 12px 14px 0; }
+
+  .mapstrip { position: relative; height: 120px; overflow: hidden; flex: none;
+    border-top: 1px solid var(--border); transition: height .3s cubic-bezier(.22,.9,.3,1); cursor: pointer; }
+  .mapstrip .leaflet-container { background: #0d1526; }
+  .mapstrip.expanded { height: 440px; }
+
+  .pin-a {
+    width: 22px; height: 22px; border-radius: 50%; background: var(--accent);
+    border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(99,102,241,.35), 0 4px 10px rgba(0,0,0,.5);
+  }
+
+  .col h3.title { font-size: 19px; padding: 14px 16px 0; }
+  .col p.body { font-size: 13.5px; line-height: 1.65; color: #cbd5e1; white-space: pre-line;
+    padding: 8px 16px 30px; }
+
+  .afooter { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 16px 14px;
+    border-top: 1px solid var(--border); font-size: 11px; color: var(--muted); background: var(--bg); }
+  .afooter .pbar { flex: 1; height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; }
+  .afooter .pbar i { display: block; height: 100%; background: var(--accent); }
+
+  /* ============ DESKTOP ============ */
+  .desk { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 22px; }
+  .desk .caption { max-width: 720px; text-align: center; }
+  .win {
+    width: 1080px; max-width: 96vw; height: 660px; border-radius: 14px; border: 1px solid #2a3346;
+    overflow: hidden; position: relative; background: var(--bg);
+    box-shadow: 0 24px 60px rgba(0,0,0,.6); user-select: none;
+  }
+  .appbg { position: absolute; inset: 0; display: flex; }
+  .appbg .side { width: 210px; background: #0a0f1c; border-right: 1px solid var(--border);
+    padding: 18px 14px; display: flex; flex-direction: column; gap: 10px; filter: brightness(.45); }
+  .appbg .side .b { height: 34px; border-radius: 8px; background: #16203a; }
+  .appbg .feed { flex: 1; padding: 22px; display: flex; flex-direction: column; gap: 14px;
+    filter: brightness(.28); }
+  .appbg .feed .c { height: 110px; border-radius: 10px; background: #101a30; }
+
+  .navarrow {
+    position: absolute; top: 50%; transform: translateY(-50%); z-index: 30;
+    width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border);
+    background: rgba(11,18,32,.8); color: var(--fg); font-size: 20px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px);
+  }
+  .navarrow:hover { background: var(--accent); border-color: var(--accent); }
+  .navarrow.l { left: 14px; } .navarrow.r { right: 14px; }
+  .winclose { position: absolute; top: 14px; right: 16px; z-index: 30; font-size: 14px; color: var(--muted);
+    border: 1px solid var(--border); background: rgba(11,18,32,.8); border-radius: 999px;
+    padding: 5px 12px; cursor: pointer; }
+
+  /* D1 — magazine */
+  .magazine { position: absolute; inset: 0; overflow-y: auto; display: flex; justify-content: center; }
+  .mag-inner { width: 660px; padding: 56px 0 90px; }
+  .mchips { display: flex; gap: 8px; margin-bottom: 18px; }
+  .mphoto { position: relative; height: 400px; border-radius: 20px; overflow: hidden;
+    border: 1px solid var(--border); margin-bottom: 6px; }
+  .mphoto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .mag-inner .mapcard { margin: 16px 0 0; height: 240px; }
+  .mag-inner h2 { font-size: 30px; margin: 24px 0 12px; line-height: 1.25; }
+  .mag-inner .mtext { font-size: 16px; line-height: 1.75; color: #cbd5e1; white-space: pre-line;
+    text-align: justify; hyphens: auto; }
+  .mnavhint { margin-top: 34px; font-size: 12px; color: var(--muted); text-align: center; }
+
+  /* D2 — split sticky */
+  .split { position: absolute; inset: 4% 6%; display: flex; border-radius: 18px; overflow: hidden;
+    border: 1px solid #2a3346; background: var(--bg); }
+  .split .media { width: 58%; display: flex; flex-direction: column; position: relative;
+    background: #000; flex: none; }
+  .split .media .stage { position: relative; flex: 1; overflow: hidden; }
+  .split .media .stage img { width: 100%; height: 100%; object-fit: contain; }
+  .split .media .mapcard { margin: 0; border-radius: 0; height: 230px; flex: none; border: none;
+    border-top: 1px solid var(--border); }
+  .split .textside { flex: 1; overflow-y: auto; padding: 26px 28px 40px; }
+  .split .textside h2 { font-size: 24px; margin: 12px 0 10px; }
+  .split .textside p { font-size: 14.5px; line-height: 1.7; color: #cbd5e1; white-space: pre-line; }
+
+  /* D3 — théâtre immersif */
+  .theater .bgblur { position: absolute; inset: -6%; background-size: cover; background-position: center;
+    filter: blur(30px) brightness(.4) saturate(1.15); transition: background-image .4s; }
+  .theater .stage { position: absolute; inset: 60px 110px 150px; display: flex;
+    align-items: center; justify-content: center; }
+  .theater .stage img { max-width: 100%; max-height: 100%; object-fit: contain;
+    box-shadow: 0 30px 80px rgba(0,0,0,.7); border-radius: 8px; }
+  .theater .capbar { position: absolute; left: 0; right: 0; bottom: 0; height: 130px;
+    background: linear-gradient(to top, rgba(5,7,15,.95), rgba(5,7,15,0));
+    display: flex; align-items: flex-end; padding: 0 60px 22px; gap: 18px; }
+  .theater .capbar h2 { font-size: 21px; }
+  .theater .capbar .meta { font-size: 12px; color: var(--muted); margin-top: 4px; display: flex; gap: 12px; }
+  .theater .capbar .excerpt { font-size: 12.5px; color: #cbd5e1; max-width: 520px; line-height: 1.55;
+    margin-left: auto; text-align: right; }
+
+  .leaflet-control-attribution { background: rgba(5,7,15,.7); color: #64748b; font-size: 9px; }
+  .leaflet-control-attribution a { color: #7c8ba1; }
+</style>
+</head>
+<body>
+<h1>Intégration de la carte & refonte de la vue article desktop</h1>
+<p class="sub">
+  <b>Décisions retenues&nbsp;:</b> mobile = lecteur horizontal (option A) · carte = tuiles sombres + pastille (A)
+  avec chip de localisation flottante (B). <b>Principe directeur&nbsp;:</b> le texte doit pouvoir scroller et
+  <b>cacher les images</b> pour offrir un vrai espace de lecture — traité structurellement ci-dessous
+  (colonne unique&nbsp;: la photo et la carte défilent avec le texte et disparaissent).
+  Photos réelles (stack locale), cartes réelles interactives (tuiles Carto, internet requis).
+</p>
+
+<h2 class="section">Mobile — intégration de la carte dans l'article</h2>
+<div class="row">
+  <div class="opt">
+    <h3>I1 — Carte dans le flux <span class="tag">(recommandé)</span></h3>
+    <div class="phone" id="phI1"><div class="track"></div></div>
+    <p class="caption"><b>Tout vit dans une seule colonne scrollable&nbsp;: photo, carte, puis texte.</b>
+    En lisant, la photo et la carte remontent et sortent naturellement de l'écran — le texte finit
+    plein cadre. Le swipe horizontal reste la navigation article, la carte est posée entre photo et
+    texte avec sa chip.</p>
+  </div>
+  <div class="opt">
+    <h3>I2 — Chip repliable</h3>
+    <div class="phone" id="phI2"><div class="track"></div></div>
+    <p class="caption"><b>La carte est repliée dans la chip de localisation du header.</b> Par défaut&nbsp;:
+    zéro carte visible, espace de lecture maximal. Un tap sur la chip «&nbsp;📍 lieu&nbsp;» déploie la carte
+    dans le flux (essayez). La carte est à la demande, jamais imposée.</p>
+  </div>
+  <div class="opt">
+    <h3>I3 — Bandeau panoramique</h3>
+    <div class="phone" id="phI3"><div class="track"></div></div>
+    <p class="caption"><b>La carte est un bandeau fin (120&nbsp;px) sous la photo.</b> Compact, lisible de loin,
+    et un tap l'agrandit plein cadre (essayez). Compromis entre I1 et I2&nbsp;: la localisation reste
+    toujours un minimum visible.</p>
+  </div>
+</div>
+
+<h2 class="section">Desktop — refonte du dialog article</h2>
+
+<div class="desk">
+  <h3>D1 — Magazine <span class="tag">(recommandé)</span></h3>
+  <div class="win" id="winD1">
+    <div class="appbg"><div class="side"><div class="b"></div><div class="b"></div><div class="b"></div><div class="b"></div></div><div class="feed"><div class="c"></div><div class="c"></div><div class="c"></div></div></div>
+    <div class="magazine" id="magD1"></div>
+    <button class="navarrow l">‹</button><button class="navarrow r">›</button>
+    <button class="winclose">✕</button>
+  </div>
+  <p class="caption"><b>Une colonne centrale de 660&nbsp;px façon magazine, dans le dialog plein écran.</b>
+  Photo large, carte, titre, texte justifié à mesure de lecture (~65&nbsp;car.) — tout défile&nbsp;:
+  en bas de l'article, plus aucune image à l'écran, pure lecture. Navigation par flèches latérales
+  (← → au clavier en implémentation). Fini la colonne texte de 1/4 étriquée.</p>
+</div>
+
+<div class="desk">
+  <h3>D2 — Split avec média persistant</h3>
+  <div class="win" id="winD2">
+    <div class="appbg"><div class="side"><div class="b"></div><div class="b"></div><div class="b"></div><div class="b"></div></div><div class="feed"><div class="c"></div><div class="c"></div><div class="c"></div></div></div>
+    <div class="split">
+      <div class="media">
+        <div class="stage"><img id="d2img" alt=""></div>
+        <div class="mapcard" id="d2map"></div>
+      </div>
+      <div class="textside" id="d2text"></div>
+    </div>
+    <button class="navarrow l">‹</button><button class="navarrow r">›</button>
+    <button class="winclose">✕</button>
+  </div>
+  <p class="caption"><b>Contre-point&nbsp;: le média reste visible pendant que le texte défile.</b>
+  Photo en «&nbsp;contain&nbsp;» sur noir + carte en pied de colonne média (persistantes), texte à droite
+  avec sa propre scrollbar et une vraie mesure de lecture. C'est le principe inverse de votre
+  demande «&nbsp;le texte cache les images&nbsp;» — montré pour comparaison, utile si vous voulez
+  garder l'image sous les yeux en lisant.</p>
+</div>
+
+<div class="desk">
+  <h3>D3 — Théâtre immersif</h3>
+  <div class="win theater" id="winD3">
+    <div class="bgblur" id="d3bg"></div>
+    <div class="stage"><img id="d3img" alt=""></div>
+    <div class="capbar" id="d3cap"></div>
+    <button class="navarrow l">‹</button><button class="navarrow r">›</button>
+    <button class="winclose">✕</button>
+  </div>
+  <p class="caption"><b>Pari visuel «&nbsp;salle de cinéma&nbsp;»&nbsp;:</b> photo centrée sur fond flouté,
+  titre + date + extrait en voile bas, navigation par flèches. Spectaculaire pour une photo unique,
+  mais le texte complet et la carte n'y ont pas leur place — à réserver au tri de photos, pas à la
+  lecture d'articles.</p>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+'use strict';
+const BASE = 'http://localhost:8080';
+const th = u => `${BASE}/thumbs/${u}-original.w800.webp`;
+const pinSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
+
+const ARTICLES = [
+  {
+    date: '30 nov. 2026', loc: 'Rennes', lat: 48.1034, lng: -1.63037, n: 12, idx: 4,
+    title: 'Café et vieux quartiers',
+    text: `Deux photos pour celui-ci, prises à une heure d'écart, même table, même café — la lumière avait complètement changé.\n\nLa carte est posée entre la photo et le texte. Faites défiler le texte : photo et carte sortent de l'écran, il ne reste que la lecture.\n\nLe quartier Sainte-Anne à cette heure-ci est presque désert. Les colombages prennent une teinte dorée quand le soleil perce, et l'odeur des crêperies descend la rue jusqu'à la place. On s'est attardé longtemps, à ne rien faire de productif, ce qui est probablement la meilleure façon de visiter une ville.`,
+    photos: ['f1a4445e-98bb-4ab4-ab76-f26a2ca9f436', 'a86cd4a3-41a2-40c2-a765-f10c1aa38b5d'],
+  },
+  {
+    date: '27 nov. 2026', loc: 'Paris', lat: 48.8575, lng: 2.35138, n: 12, idx: 6,
+    title: 'Week-end à Paris',
+    text: `Direction Paris pour quelques jours, canal Saint-Martin au programme.\n\nArticle localisé lui aussi — la carte suit le même rendu sombre avec sa chip. Le texte continue sur plusieurs paragraphes pour bien sentir l'espace de lecture quand les images ont disparu.\n\nFin de journée le long du canal, terrasses encore pleines malgré la saison. On rentre à pieds depuis République, la ville sent la pluie chaude et les éclairs de réverbères sur l'eau.`,
+    photos: ['130a243f-32df-4325-b54a-c6520ab5620c'],
+  },
+  {
+    date: '30 nov. 2026', loc: null, n: 12, idx: 5,
+    title: 'Rennes sous la pluie',
+    text: `Sans localisation : pas de carte du tout, la colonne passe direct de la photo au texte.\n\nPetite échapée sous une pluie fine qui ne s'est jamais vraiment arrêtée — mais la ville a un charme fou avec les pavés luisants.\n\nCinq photos retenues sur la cinquantaine prise — la lumière grise rendait tout un peu cinématographique.`,
+    photos: ['d851be34-975b-413f-ae44-1bfe6cea662d', '0adb70ec-2c90-4dc0-a574-8ff969a35cf4', '130a243f-32df-4325-b54a-c6520ab5620c', '386df7b9-f56d-47bb-b24f-6f8a8fcc004a', '4d5614ab-1855-4dac-9360-e6ace3d62d84'],
+  },
+];
+
+/* ---------- cartes Leaflet ---------- */
+const TILE_DARK = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+function ensureMap(el) {
+  if (!el || el._map || !el.dataset.lat) return el && el._map;
+  const m = L.map(el, {
+    center: [+el.dataset.lat, +el.dataset.lng], zoom: +el.dataset.zoom || 14,
+    zoomControl: true, attributionControl: true, dragging: true,
+  });
+  L.tileLayer(TILE_DARK, { attribution: ATTR, subdomains: 'abcd', maxZoom: 20 }).addTo(m);
+  L.marker([+el.dataset.lat, +el.dataset.lng], {
+    icon: L.divIcon({ className: '', html: '<div class="pin-a"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }),
+  }).addTo(m);
+  el._map = m;
+  return m;
+}
+const locchip = a => `<div class="locchip">${pinSvg}${a.loc} <small>${a.lat.toFixed(3)}, ${a.lng.toFixed(3)}</small></div>`;
+const mapDiv = (a, zoom) => a.loc
+  ? `<div class="map" data-lat="${a.lat}" data-lng="${a.lng}" data-zoom="${zoom}"></div>` : '';
+
+/* ---------- téléphones mobiles ---------- */
+function renderPhone(id, variant) {
+  const track = document.querySelector(`#${id} .track`);
+  track.style.transition = 'none';
+  track.style.transform = 'translateX(0)';
+  track.innerHTML = ARTICLES.map(a => {
+    let mapSection = '';
+    if (variant === 'inline' && a.loc) mapSection = `<div class="mapcard">${mapDiv(a)}${locchip(a)}</div>`;
+    if (variant === 'chip' && a.loc) mapSection = `<div class="mapcard collapsible" data-map>${mapDiv(a)}${locchip(a)}</div>`;
+    if (variant === 'strip' && a.loc) mapSection = `<div class="mapstrip" data-map>${mapDiv(a, 13)}${locchip(a)}</div>`;
+    const locBtn = variant === 'chip' && a.loc
+      ? `<span class="chip loc" data-loctoggle>${pinSvg}${a.loc}</span>` : '';
+    return `
+    <div class="article">
+      <div class="ahead"><span class="chip">🗓 ${a.date}</span>${locBtn}<span class="close">✕</span></div>
+      <div class="col">
+        <div class="hero">
+          <div class="carou">${a.photos.map((u, i) => `
+            <div class="slide"><img src="${th(u)}" alt="">
+            <span class="pcount">${i + 1}/${a.photos.length}</span></div>`).join('')}</div>
+          <div class="dots">${a.photos.map((_, i) => `<i class="${i === 0 ? 'on' : ''}"></i>`).join('')}</div>
+          <button class="chev l">‹</button><button class="chev r">›</button>
+        </div>
+        ${mapSection}
+        <h3 class="title">${a.title}</h3>
+        <p class="body">${a.text}</p>
+      </div>
+      <div class="afooter"><span>${a.idx}/${a.n}</span><span class="pbar"><i style="width:${a.idx / a.n * 100}%"></i></span><span>← swipe = article</span></div>
+    </div>`;
+  }).join('');
+  track.querySelectorAll('.article').forEach(el => {
+    el._photo = 0;
+    el._carou = el.querySelector('.carou');
+    el._dots = [...el.querySelectorAll('.dots i')];
+    el._dots.forEach((d, j) => d.addEventListener('click', () => setPhoto(el, j)));
+  });
+  // toggles I2 / I3
+  track.querySelectorAll('[data-loctoggle]').forEach(btn => btn.addEventListener('click', () => {
+    const card = btn.closest('.article').querySelector('.mapcard');
+    card.classList.toggle('open');
+    if (card.classList.contains('open')) setTimeout(() => {
+      const m = ensureMap(card.querySelector('.map'));
+      m && m.invalidateSize();
+    }, 320);
+  }));
+  track.querySelectorAll('.mapstrip').forEach(s => s.addEventListener('click', () => {
+    s.classList.toggle('expanded');
+    setTimeout(() => { const m = ensureMap(s.querySelector('.map')); m && m.invalidateSize(); }, 320);
+  }));
+  track.style.transition = '';
+  const first = track.children[0];
+  if (variant === 'inline') ensureMap(first.querySelector('.map'));
+  if (variant === 'strip') ensureMap(first.querySelector('.map'));
+}
+function setPhoto(el, p) {
+  const a = ARTICLES[[...el.parentElement.children].indexOf(el)];
+  el._photo = Math.max(0, Math.min(a.photos.length - 1, p));
+  el._carou.style.transform = `translateX(${-el._photo * 100}%)`;
+  el._dots.forEach((d, j) => d.classList.toggle('on', j === el._photo));
+}
+function makeHorizontal(id) {
+  const phone = document.getElementById(id);
+  const track = () => phone.querySelector('.track');
+  let cur = 0, drag = null;
+  const commit = () => {
+    track().style.transform = `translateX(${-cur * 100}%)`;
+    ensureMap(track().children[cur].querySelector('.map'));
+  };
+  phone.addEventListener('click', e => {
+    const art = e.target.closest('.article');
+    if (!art || e.target.closest('[data-loctoggle]') || e.target.closest('.mapstrip') || e.target.closest('.dots i')) return;
+    if (e.target.closest('.chev.l')) setPhoto(art, art._photo - 1);
+    else if (e.target.closest('.chev.r')) setPhoto(art, art._photo + 1);
+  });
+  phone.addEventListener('pointerdown', e => {
+    if (e.target.closest('button') || e.target.closest('.mapstrip') || e.target.closest('.map')) return;
+    drag = { x: e.clientX, inHero: !!e.target.closest('.hero'), art: e.target.closest('.article') };
+    track().style.transition = 'none';
+    if (drag.art) drag.art._carou.style.transition = 'none';
+    phone.setPointerCapture(e.pointerId);
+  });
+  phone.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (Math.abs(dx) < 6) return;
+    if (drag.inHero && drag.art) {
+      const a = ARTICLES[[...track().children].indexOf(drag.art)];
+      const atStart = drag.art._photo === 0 && dx > 0;
+      const atEnd = drag.art._photo === a.photos.length - 1 && dx < 0;
+      if (atEnd || atStart) {
+        track().style.transform = `translateX(calc(${-cur * 100}% + ${dx}px))`;
+        drag.art._carou.style.transform = `translateX(${-drag.art._photo * 100}%)`;
+      } else {
+        drag.art._carou.style.transform = `translateX(calc(${-drag.art._photo * 100}% + ${dx}px))`;
+      }
+    } else {
+      track().style.transform = `translateX(calc(${-cur * 100}% + ${dx}px))`;
+    }
+  });
+  const release = e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    const TH = 55;
+    if (drag.inHero && drag.art) {
+      const a = ARTICLES[[...track().children].indexOf(drag.art)];
+      const atStart = drag.art._photo === 0 && dx > 0;
+      const atEnd = drag.art._photo === a.photos.length - 1 && dx < 0;
+      if (atEnd || atStart) {
+        if (dx < -TH && cur < ARTICLES.length - 1) cur++;
+        else if (dx > TH && cur > 0) cur--;
+      } else if (dx < -TH) setPhoto(drag.art, drag.art._photo + 1);
+      else if (dx > TH) setPhoto(drag.art, drag.art._photo - 1);
+      else setPhoto(drag.art, drag.art._photo);
+    } else {
+      if (dx < -TH && cur < ARTICLES.length - 1) cur++;
+      else if (dx > TH && cur > 0) cur--;
+    }
+    track().style.transition = '';
+    if (drag.art) drag.art._carou.style.transition = '';
+    commit();
+    drag = null;
+  };
+  phone.addEventListener('pointerup', release);
+  phone.addEventListener('pointercancel', release);
+}
+
+/* ---------- desktop D1 magazine ---------- */
+let d1i = 0;
+function renderD1() {
+  const a = ARTICLES[d1i];
+  document.getElementById('magD1').innerHTML = `
+    <div class="mag-inner">
+      <div class="mchips"><span class="chip">🗓 ${a.date}</span>${a.loc ? `<span class="chip">${pinSvg}${a.loc}</span>` : ''}</div>
+      <div class="mphoto">
+        <img id="d1img" src="${th(a.photos[0])}" alt="">
+        <span class="pcount" id="d1count">1/${a.photos.length}</span>
+        <div class="dots" id="d1dots">${a.photos.map((_, i) => `<i class="${i === 0 ? 'on' : ''}"></i>`).join('')}</div>
+      </div>
+      ${a.loc ? `<div class="mapcard">${mapDiv(a)}${locchip(a)}</div>` : ''}
+      <h2>${a.title}</h2>
+      <p class="mtext">${a.text}</p>
+      <div class="mnavhint">‹ → précédent · suivant ← (flèches latérales / clavier)</div>
+    </div>`;
+  const img = document.getElementById('d1img');
+  document.getElementById('d1dots').querySelectorAll('i').forEach((d, j) => d.addEventListener('click', () => {
+    img.src = th(a.photos[j]);
+    document.getElementById('d1count').textContent = `${j + 1}/${a.photos.length}`;
+    document.querySelectorAll('#d1dots i').forEach((x, k) => x.classList.toggle('on', k === j));
+  }));
+  ensureMap(document.querySelector('#magD1 .map'));
+}
+
+/* ---------- desktop D2 split ---------- */
+let d2i = 0, d2p = 0;
+function renderD2() {
+  const a = ARTICLES[d2i];
+  d2p = Math.min(d2p, a.photos.length - 1);
+  document.getElementById('d2img').src = th(a.photos[d2p]);
+  const mapEl = document.getElementById('d2map');
+  mapEl.innerHTML = a.loc ? mapDiv(a) : '<div style="height:100%;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:12px">— sans localisation —</div>';
+  if (a.loc) ensureMap(mapEl.querySelector('.map'));
+  document.getElementById('d2text').innerHTML = `
+    <div class="mchips"><span class="chip">🗓 ${a.date}</span>${a.loc ? `<span class="chip">${pinSvg}${a.loc}</span>` : ''}</div>
+    <h2>${a.title}</h2><p>${a.text}</p>`;
+}
+
+/* ---------- desktop D3 théâtre ---------- */
+let d3i = 0, d3p = 0;
+function renderD3() {
+  const a = ARTICLES[d3i];
+  d3p = Math.min(d3p, a.photos.length - 1);
+  document.getElementById('d3bg').style.backgroundImage = `url("${th(a.photos[d3p])}")`;
+  document.getElementById('d3img').src = th(a.photos[d3p]);
+  document.getElementById('d3cap').innerHTML = `
+    <div><h2>${a.title}</h2>
+    <div class="meta"><span>🗓 ${a.date}</span>${a.loc ? `<span>${pinSvg.replace('<svg', '<svg width="11" height="11"')} ${a.loc}</span>` : ''}<span>photo ${d3p + 1}/${a.photos.length}</span></div></div>
+    <div class="excerpt">${a.text.split('\n')[0]}</div>`;
+}
+
+/* ---------- nav desktop ---------- */
+document.querySelector('#winD1 .navarrow.l').addEventListener('click', () => { d1i = (d1i - 1 + ARTICLES.length) % ARTICLES.length; renderD1(); });
+document.querySelector('#winD1 .navarrow.r').addEventListener('click', () => { d1i = (d1i + 1) % ARTICLES.length; renderD1(); });
+document.querySelector('#winD2 .navarrow.l').addEventListener('click', () => { d2i = (d2i - 1 + ARTICLES.length) % ARTICLES.length; d2p = 0; renderD2(); });
+document.querySelector('#winD2 .navarrow.r').addEventListener('click', () => { d2i = (d2i + 1) % ARTICLES.length; d2p = 0; renderD2(); });
+document.querySelector('#winD3 .navarrow.l').addEventListener('click', () => { d3p = (d3p - 1 + ARTICLES[d3i].photos.length) % ARTICLES[d3i].photos.length; renderD3(); });
+document.querySelector('#winD3 .navarrow.r').addEventListener('click', () => {
+  if (d3p === ARTICLES[d3i].photos.length - 1) { d3i = (d3i + 1) % ARTICLES.length; d3p = 0; }
+  else d3p++;
+  renderD3();
+});
+
+renderPhone('phI1', 'inline');
+renderPhone('phI2', 'chip');
+renderPhone('phI3', 'strip');
+makeHorizontal('phI1');
+makeHorizontal('phI2');
+makeHorizontal('phI3');
+renderD1();
+renderD2();
+renderD3();
+</script>
+</body>
+</html>
