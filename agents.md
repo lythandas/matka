@@ -260,3 +260,46 @@ Rules that later changes must keep:
   mechanism, option A retained). Spec:
   `docs/superpowers/specs/2026-11-30-mobile-article-view-design.md`,
   plan: `docs/superpowers/plans/2026-11-30-mobile-article-view.md`.
+
+## Mobile composer & journey admin (v1.8.0)
+
+Mockups: `docs/mockups/mobile-create-post.html` and
+`docs/mockups/mobile-manage-journey.html` (options A/B/C; user picked A
+for both).
+
+### Create post — mobile composer (mockup A)
+- `CreatePostDialog.tsx`: `DialogContent` goes fullscreen below `md:`
+  (768px, matches `useIsMobile` — NOT `sm:`/640px, that would leave a
+  640-768 gap where the mobile layout renders in a desktop-styled
+  dialog); `DialogHeader` hidden on mobile.
+- `CreatePostFormContent.tsx`: `if (isMobile)` render branch (all hooks
+  above it) — top bar (✕ / Brouillon / Publier), autosave hint line
+  (`lastDraftSavedAt` state, set on every draft save + manual
+  draft-submit), title input, date chip (PostDatePicker reused, chip
+  classes) + journey-name chip, media grid 4 columns with per-item ✕ and
+  a dashed add tile, borderless textarea, LocationSearch block, map
+  h-28 with clear button, thumb action bar (Photos / Ma position /
+  Chercher) pinned at the bottom. Own hidden file input
+  (`media-upload-mobile`) — the desktop branch keeps `media-upload`.
+- Desktop branch untouched. `EditPostDialog` has its own form, NOT
+  affected (potential future work).
+- i18n: `mobileComposer.*` (draft, autosaveHint, draftSavedAt, addTile,
+  photos, myLocation, searchLocation) + `common.remove`, 4 locales.
+
+### Manage journey — mobile settings page (mockup A)
+- `ManageJourneyDialog.tsx`: same fullscreen-below-md pattern; mobile
+  header = appbar (✕ + journey name) instead of DialogTitle; label/field
+  grids stack on mobile (`flex flex-col` → `md:grid md:grid-cols-4`).
+- Collaborator permissions: mobile = labeled `PermissionChip`s
+  (Publier/Modifier/Supprimer, green = granted / red = denied, one tap
+  toggles ONE permission) under the name row; desktop keeps the icon
+  ToggleGroup + Tooltips (tooltips don't exist on touch).
+- Delete journey: mobile = red "danger zone" card at the end of the
+  scroll (own AlertDialog, same handler); desktop footer unchanged and
+  hidden on mobile.
+- i18n: `manageJourneyDialog.permPublish/permModify/permDelete/
+  dangerZone/dangerZoneHint`, 4 locales.
+
+Known follow-up: the `grid-cols-4` label pattern survives in other
+dialogs (EditPostDialog…) — only ManageJourneyDialog was made
+responsive.

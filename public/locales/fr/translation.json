@@ -127,7 +127,8 @@
     "passphraseCannotBeEmpty": "Le mot de passe ne peut pas être vide.",
     "passphraseMinLength": "Le mot de passe doit contenir au moins 6 caractères.",
     "passphrase": "Mot de passe",
-    "deletePostDescription": "Cette action est irréversible. Cela supprimera définitivement cette publication."
+    "deletePostDescription": "Cette action est irréversible. Cela supprimera définitivement cette publication.",
+    "remove": "Retirer"
   },
   "auth": {
     "loginToYourAccount": "Connectez-vous à votre compte",
@@ -364,7 +365,12 @@
     "setPassphrase": "Définir le mot de passe",
     "settingPassphrase": "Définition du mot de passe...",
     "passphraseIsSet": "Un mot de passe est défini pour ce voyage.",
-    "clearPassphraseDescription": "Cette action est irréversible. Cela supprimera définitivement la protection par mot de passe pour ce voyage."
+    "clearPassphraseDescription": "Cette action est irréversible. Cela supprimera définitivement la protection par mot de passe pour ce voyage.",
+    "permPublish": "Publier",
+    "permModify": "Modifier",
+    "permDelete": "Supprimer",
+    "dangerZone": "Zone de danger",
+    "dangerZoneHint": "Action irréversible — tous les articles de ce voyage seront supprimés"
   },
   "imageCropper": {
     "cropProfilePicture": "Recadrer la photo de profil",
@@ -427,5 +433,14 @@
     "keepPulling": "Continuer…",
     "olderArticle": "Article plus ancien",
     "newerArticle": "Article plus récent"
+  },
+  "mobileComposer": {
+    "draft": "Brouillon",
+    "autosaveHint": "Brouillon sauvegardé automatiquement",
+    "draftSavedAt": "Brouillon enregistré à {{time}}",
+    "addTile": "Ajouter",
+    "photos": "Photos",
+    "myLocation": "Ma position",
+    "searchLocation": "Chercher"
   }
 }

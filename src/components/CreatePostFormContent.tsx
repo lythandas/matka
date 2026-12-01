@@ -6,11 +6,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { showSuccess, showError } from '@/utils/toast';
 import { format, parseISO } from 'date-fns'; // Ensure format is imported
-import { Plus, XCircle, Edit, Upload, MapPin, LocateFixed, Search, Loader2, Save, Send } from 'lucide-react';
+import { Plus, X, XCircle, Edit, Upload, Image as ImageIcon, MapPin, LocateFixed, Search, Loader2, Save, Send } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import MapComponent from '@/components/MapComponent';
 import LocationSearch from './LocationSearch';
 import PostDatePicker from './PostDatePicker';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { API_BASE_URL } from '@/config/api';
 import { MAX_CONTENT_FILE_SIZE_BYTES, SUPPORTED_MEDIA_TYPES } from '@/config/constants';
 import { Post, MediaInfo, Journey, User, JourneyCollaborator } from '@/types';
@@ -47,6 +48,7 @@ const CreatePostFormContent: React.FC<CreatePostFormContentProps> = ({
 }) => {
   const { t } = useTranslation();
   const currentLocale = getDateFnsLocale();
+  const isMobile = useIsMobile();
 
   const [title, setTitle] = useState<string>('');
   const [message, setMessage] = useState<string>('');
@@ -60,6 +62,7 @@ const CreatePostFormContent: React.FC<CreatePostFormContentProps> = ({
   const [postDate, setPostDate] = useState<Date | undefined>(new Date());
   const [currentDraftId, setCurrentDraftId] = useState<string | null>(null);
   const [isSavingDraft, setIsSavingDraft] = useState<boolean>(false);
+  const [lastDraftSavedAt, setLastDraftSavedAt] = useState<Date | null>(null);
 
   const canCreatePostUI = user && selectedJourney && (user.id === selectedJourney.user_id || user.isAdmin || journeyCollaborators.some(collab => collab.user_id === user.id && collab.can_publish_posts));
 
@@ -205,6 +208,7 @@ const CreatePostFormContent: React.FC<CreatePostFormContentProps> = ({
     setLocationSelectionMode('none');
     setPostDate(new Date());
     setCurrentDraftId(null);
+    setLastDraftSavedAt(null);
   };
 
   const saveDraft = useCallback(async () => {
@@ -256,6 +260,7 @@ const CreatePostFormContent: React.FC<CreatePostFormContentProps> = ({
 
       const savedDraft: Post = await response.json();
       setCurrentDraftId(savedDraft.id);
+      setLastDraftSavedAt(new Date());
       fetchDrafts(selectedJourney.id);
       onDraftSaved(); // Notify parent that a draft was saved
       showSuccess(t('indexPage.draftSavedSuccessfully'));
@@ -348,6 +353,8 @@ const CreatePostFormContent: React.FC<CreatePostFormContentProps> = ({
         onPostCreated(resultPost); // Notify parent
         showSuccess(t('common.postCreatedSuccessfully'));
       } else {
+        setCurrentDraftId(resultPost.id);
+        setLastDraftSavedAt(new Date());
         fetchDrafts(selectedJourney.id);
         onDraftSaved(); // Notify parent that a draft was saved
         showSuccess(t('indexPage.draftSavedSuccessfully'));
@@ -365,6 +372,210 @@ const CreatePostFormContent: React.FC<CreatePostFormContentProps> = ({
     // When a draft is loaded, it should populate the form in the dialog
     showError(t('indexPage.loadDraftNotImplemented')); // Temporary message
   };
+
+  // ── Mobile composer (mockup A, docs/mockups/mobile-create-post.html) ──
+  // Fullscreen: top bar (close / draft / publish), scrollable content,
+  // thumb-reachable action bar at the bottom. Desktop branch below is untouched.
+  if (isMobile) {
+    const hasContent = !!(title.trim() || message.trim() || uploadedMediaItems.length > 0 || coordinates);
+    return (
+      <form onSubmit={(e) => handleSubmit(e, true)} className="flex h-full flex-col overflow-hidden">
+        <div className="flex flex-none items-center justify-between gap-2 px-2 pt-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onClose}
+            aria-label={t('manageJourneyDialog.close')}
+          >
+            <X className="h-5 w-5" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground"
+            onClick={(e) => handleSubmit(e, false)}
+            disabled={isSavingDraft || isUploadingMedia || !canCreatePostUI || !hasContent}
+          >
+            {isSavingDraft ? <Loader2 className="h-4 w-4 animate-spin" /> : t('mobileComposer.draft')}
+          </Button>
+          <Button
+            type="submit"
+            size="sm"
+            className="bg-primary hover:bg-primary/90 text-primary-foreground"
+            disabled={isUploadingMedia || !canCreatePostUI || !hasContent}
+          >
+            {isUploadingMedia ? <Loader2 className="h-4 w-4 animate-spin" /> : t('indexPage.post')}
+          </Button>
+        </div>
+        <p className="flex-none pb-1 text-center text-[11px] text-muted-foreground">
+          {lastDraftSavedAt
+            ? t('mobileComposer.draftSavedAt', { time: format(lastDraftSavedAt, 'p', { locale: currentLocale }) })
+            : t('mobileComposer.autosaveHint')}
+        </p>
+
+        <div className="min-h-0 flex-grow overflow-y-auto">
+          <Input
+            placeholder={t('indexPage.titleOptional')}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="border-0 bg-transparent px-4 text-lg font-bold focus-visible:ring-0 focus-visible:ring-offset-0"
+            disabled={!canCreatePostUI}
+          />
+          <div className="flex flex-wrap gap-2 px-4 pb-2 pt-1">
+            <PostDatePicker
+              selectedDate={postDate}
+              onDateSelect={setPostDate}
+              disabled={!canCreatePostUI || isUploadingMedia}
+              className="h-8 w-auto rounded-full px-3 py-1 text-xs font-semibold"
+            />
+            {selectedJourney && (
+              <span className="inline-flex h-8 items-center rounded-full border bg-muted/50 px-3 text-xs font-semibold text-muted-foreground">
+                {selectedJourney.name}
+              </span>
+            )}
+          </div>
+
+          {uploadedMediaItems.length > 0 && (
+            <div className="grid grid-cols-4 gap-1 px-4 pb-2">
+              {uploadedMediaItems.map((mediaItem, index) => (
+                <div key={index} className="relative aspect-square overflow-hidden rounded-md bg-muted">
+                  {mediaItem.type === 'image' ? (
+                    <img
+                      src={mediaItem.urls.medium || '/placeholder.svg'}
+                      alt={t('common.postImageAlt', { index: index + 1 })}
+                      className="h-full w-full object-cover"
+                      onError={(e) => {
+                        e.currentTarget.src = '/placeholder.svg';
+                        e.currentTarget.onerror = null;
+                      }}
+                    />
+                  ) : (
+                    <video src={mediaItem.url} muted className="h-full w-full object-cover" />
+                  )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => handleRemoveMediaItem(index)}
+                    className="absolute right-1 top-1 h-6 w-6 rounded-full bg-background/70 p-0"
+                    aria-label={t('common.remove')}
+                  >
+                    <X className="h-3.5 w-3.5 text-destructive" />
+                  </Button>
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() => mediaFileInputRef.current?.click()}
+                disabled={!canCreatePostUI || isUploadingMedia}
+                className="flex aspect-square flex-col items-center justify-center gap-1 rounded-md border border-dashed text-[10px] font-semibold text-muted-foreground disabled:opacity-50"
+              >
+                <Plus className="h-5 w-5" />
+                {t('mobileComposer.addTile')}
+              </button>
+            </div>
+          )}
+          {isUploadingMedia && (
+            <p className="px-4 pb-2 text-center text-sm text-primary">{t('common.uploading')}</p>
+          )}
+
+          <Textarea
+            placeholder={t('indexPage.messagePlaceholder')}
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            rows={6}
+            className="w-full resize-none border-0 bg-transparent px-4 text-[15px] focus-visible:ring-0 focus-visible:ring-offset-0"
+            disabled={!canCreatePostUI}
+          />
+
+          {locationSelectionMode === 'search' && !coordinates && (
+            <div className="px-4 pb-2">
+              <LocationSearch
+                onSelectLocation={setCoordinates}
+                currentCoordinates={coordinates}
+                disabled={!canCreatePostUI || isUploadingMedia}
+              />
+            </div>
+          )}
+
+          {coordinates && (
+            <div className="px-4 pb-4 pt-2">
+              <div className="relative overflow-hidden rounded-lg border">
+                <MapComponent coordinates={coordinates} className="h-28" />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={handleClearLocation}
+                  className="absolute right-1 top-1 h-7 w-7 rounded-full bg-background/70 p-0"
+                  aria-label={t('common.remove')}
+                >
+                  <X className="h-4 w-4 text-destructive" />
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Thumb-reachable action bar */}
+        <div className="flex flex-none justify-around border-t py-2">
+          <button
+            type="button"
+            onClick={() => mediaFileInputRef.current?.click()}
+            disabled={!canCreatePostUI || isUploadingMedia}
+            className="flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold disabled:opacity-50"
+          >
+            <span className="flex h-11 w-11 items-center justify-center rounded-full border bg-muted/50">
+              <ImageIcon className="h-5 w-5" />
+            </span>
+            {t('mobileComposer.photos')}
+          </button>
+          <button
+            type="button"
+            onClick={handleGetLocation}
+            disabled={!canCreatePostUI || isUploadingMedia || locationLoading}
+            className="flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold disabled:opacity-50"
+          >
+            <span className="flex h-11 w-11 items-center justify-center rounded-full border bg-muted/50">
+              {locationLoading ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : (
+                <LocateFixed className="h-5 w-5" />
+              )}
+            </span>
+            {t('mobileComposer.myLocation')}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setLocationSelectionMode('search');
+              setCoordinates(null);
+            }}
+            disabled={!canCreatePostUI || isUploadingMedia}
+            className="flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold disabled:opacity-50"
+          >
+            <span className="flex h-11 w-11 items-center justify-center rounded-full border bg-muted/50">
+              <Search className="h-5 w-5" />
+            </span>
+            {t('mobileComposer.searchLocation')}
+          </button>
+        </div>
+
+        <Input
+          id="media-upload-mobile"
+          type="file"
+          accept={SUPPORTED_MEDIA_TYPES}
+          onChange={handleMediaFileChange}
+          ref={mediaFileInputRef}
+          className="hidden"
+          multiple
+          disabled={!canCreatePostUI || isUploadingMedia}
+        />
+      </form>
+    );
+  }
 
   return (
     <form onSubmit={(e) => handleSubmit(e, true)} className="space-y-4 flex flex-col h-full">

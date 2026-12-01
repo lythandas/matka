@@ -41,8 +41,11 @@ const CreatePostDialog: React.FC<CreatePostDialogProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
+      {/* Mobile: fullscreen composer (the form itself renders the top bar
+          and the bottom action bar); desktop keeps the centered dialog.
+          md: (768px) matches useIsMobile — sm: (640px) would leave a gap. */}
+      <DialogContent className="h-[100dvh] max-h-none w-full max-w-none translate-x-[-50%] translate-y-[-50%] rounded-none border-0 p-0 gap-0 overflow-hidden md:max-w-[500px] md:h-auto md:max-h-[90vh] md:rounded-lg md:border md:p-6 md:gap-4 md:overflow-y-auto">
+        <DialogHeader className="hidden md:flex">
           <DialogTitle>{t('indexPage.createNewPost')}</DialogTitle>
           <DialogDescription>
             {t('createPostDialog.description')} {/* Added DialogDescription */}

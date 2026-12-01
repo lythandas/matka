@@ -127,7 +127,8 @@
     "passphraseCannotBeEmpty": "Passphrase cannot be empty.",
     "passphraseMinLength": "Passphrase must be at least 6 characters long.",
     "passphrase": "Passphrase",
-    "deletePostDescription": "This action cannot be undone. This will permanently delete this post."
+    "deletePostDescription": "This action cannot be undone. This will permanently delete this post.",
+    "remove": "Remove"
   },
   "auth": {
     "loginToYourAccount": "Login to your account",
@@ -364,7 +365,12 @@
     "setPassphrase": "Set Passphrase",
     "settingPassphrase": "Setting passphrase...",
     "passphraseIsSet": "A passphrase is set for this journey.",
-    "clearPassphraseDescription": "This action cannot be undone. This will permanently remove passphrase protection for this journey."
+    "clearPassphraseDescription": "This action cannot be undone. This will permanently remove passphrase protection for this journey.",
+    "permPublish": "Publish",
+    "permModify": "Edit",
+    "permDelete": "Delete",
+    "dangerZone": "Danger zone",
+    "dangerZoneHint": "Irreversible — all posts in this journey will be deleted"
   },
   "imageCropper": {
     "cropProfilePicture": "Crop Profile Picture",
@@ -427,5 +433,14 @@
     "keepPulling": "Keep pulling…",
     "olderArticle": "Older article",
     "newerArticle": "Newer article"
+  },
+  "mobileComposer": {
+    "draft": "Draft",
+    "autosaveHint": "Draft saved automatically",
+    "draftSavedAt": "Draft saved at {{time}}",
+    "addTile": "Add",
+    "photos": "Photos",
+    "myLocation": "My location",
+    "searchLocation": "Search"
   }
 }

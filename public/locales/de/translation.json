@@ -127,7 +127,8 @@
     "passphraseCannotBeEmpty": "Die Passphrase darf nicht leer sein.",
     "passphraseMinLength": "Die Passphrase muss mindestens 6 Zeichen lang sein.",
     "passphrase": "Passphrase",
-    "deletePostDescription": "Diese Aktion kann nicht rückgängig gemacht werden. Dadurch wird dieser Beitrag dauerhaft gelöscht."
+    "deletePostDescription": "Diese Aktion kann nicht rückgängig gemacht werden. Dadurch wird dieser Beitrag dauerhaft gelöscht.",
+    "remove": "Entfernen"
   },
   "auth": {
     "loginToYourAccount": "Melden Sie sich bei Ihrem Konto an",
@@ -364,7 +365,12 @@
     "setPassphrase": "Passphrase festlegen",
     "settingPassphrase": "Passphrase wird festgelegt...",
     "passphraseIsSet": "Eine Passphrase ist für diese Reise festgelegt.",
-    "clearPassphraseDescription": "Diese Aktion kann nicht rückgängig gemacht werden. Dadurch wird der Passphrase-Schutz für diese Reise dauerhaft entfernt."
+    "clearPassphraseDescription": "Diese Aktion kann nicht rückgängig gemacht werden. Dadurch wird der Passphrase-Schutz für diese Reise dauerhaft entfernt.",
+    "permPublish": "Veröffentlichen",
+    "permModify": "Bearbeiten",
+    "permDelete": "Löschen",
+    "dangerZone": "Gefahrenzone",
+    "dangerZoneHint": "Unumkehrbar — alle Beiträge dieser Reise werden gelöscht"
   },
   "imageCropper": {
     "cropProfilePicture": "Profilbild zuschneiden",
@@ -427,5 +433,14 @@
     "keepPulling": "Weiter ziehen…",
     "olderArticle": "Älterer Artikel",
     "newerArticle": "Neuerer Artikel"
+  },
+  "mobileComposer": {
+    "draft": "Entwurf",
+    "autosaveHint": "Entwurf wird automatisch gespeichert",
+    "draftSavedAt": "Entwurf gespeichert um {{time}}",
+    "addTile": "Hinzufügen",
+    "photos": "Fotos",
+    "myLocation": "Mein Standort",
+    "searchLocation": "Suchen"
   }
 }

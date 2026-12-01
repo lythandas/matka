@@ -127,7 +127,8 @@
     "passphraseCannotBeEmpty": "La frase de contraseña no puede estar vacía.",
     "passphraseMinLength": "La frase de contraseña debe tener al menos 6 caracteres.",
     "passphrase": "Frase de contraseña",
-    "deletePostDescription": "Esta acción no se puede deshacer. Esto eliminará permanentemente esta publicación."
+    "deletePostDescription": "Esta acción no se puede deshacer. Esto eliminará permanentemente esta publicación.",
+    "remove": "Quitar"
   },
   "auth": {
     "loginToYourAccount": "Inicia sesión en tu cuenta",
@@ -364,7 +365,12 @@
     "setPassphrase": "Establecer frase de contraseña",
     "settingPassphrase": "Estableciendo frase de contraseña...",
     "passphraseIsSet": "Se ha establecido una frase de contraseña para este viaje.",
-    "clearPassphraseDescription": "Esta acción no se puede deshacer. Esto eliminará permanentemente la protección con frase de contraseña para este viaje."
+    "clearPassphraseDescription": "Esta acción no se puede deshacer. Esto eliminará permanentemente la protección con frase de contraseña para este viaje.",
+    "permPublish": "Publicar",
+    "permModify": "Editar",
+    "permDelete": "Eliminar",
+    "dangerZone": "Zona de peligro",
+    "dangerZoneHint": "Acción irreversible — se eliminarán todos los artículos de este viaje"
   },
   "imageCropper": {
     "cropProfilePicture": "Recortar foto de perfil",
@@ -427,5 +433,14 @@
     "keepPulling": "Sigue tirando…",
     "olderArticle": "Artículo más antiguo",
     "newerArticle": "Artículo más reciente"
+  },
+  "mobileComposer": {
+    "draft": "Borrador",
+    "autosaveHint": "Borrador guardado automáticamente",
+    "draftSavedAt": "Borrador guardado a las {{time}}",
+    "addTile": "Añadir",
+    "photos": "Fotos",
+    "myLocation": "Mi ubicación",
+    "searchLocation": "Buscar"
   }
 }

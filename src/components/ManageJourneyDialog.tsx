@@ -12,7 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, Plus, Trash2, Search, Link as LinkIcon, Copy, Eye, PlusCircle, Pencil, Globe, Lock, Unlock } from 'lucide-react';
+import { Loader2, Plus, Trash2, Search, Link as LinkIcon, Copy, Eye, PlusCircle, Pencil, Globe, Lock, Unlock, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { showError, showSuccess } from '@/utils/toast';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -72,6 +72,30 @@ interface ManageJourneyDialogProps {
   journey: Journey;
   onJourneyUpdated: () => void;
 }
+
+// Mobile permission chip (mockup A): labeled, thumb-friendly toggle — replaces
+// the icon-only ToggleGroup whose tooltips don't exist on touch devices.
+const PermissionChip: React.FC<{
+  active: boolean;
+  label: string;
+  disabled?: boolean;
+  onClick: () => void;
+}> = ({ active, label, disabled, onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    disabled={disabled}
+    aria-pressed={active}
+    className={cn(
+      "rounded-full border px-2.5 py-1 text-xs font-bold disabled:opacity-50",
+      active
+        ? "border-primary/40 bg-primary/10 text-primary"
+        : "border-destructive/30 bg-destructive/10 text-destructive"
+    )}
+  >
+    {label}
+  </button>
+);
 
 const ManageJourneyDialog: React.FC<ManageJourneyDialogProps> = ({
   isOpen,
@@ -593,14 +617,31 @@ const ManageJourneyDialog: React.FC<ManageJourneyDialogProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[700px] max-h-[90vh] flex flex-col">
-        <DialogHeader>
-          <DialogTitle>{t('manageJourneyDialog.manageJourney', { journeyName: journey?.name })}</DialogTitle>
-          <DialogDescription>
-            {t('manageJourneyDialog.updateDetailsCollaborators')}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="p-4 space-y-4 flex-grow overflow-y-auto">
+      {/* Mobile: fullscreen settings page (mockup A, docs/mockups/mobile-manage-journey.html);
+          md: (768px) matches useIsMobile. Desktop keeps the centered dialog. */}
+      <DialogContent className="flex h-[100dvh] max-h-none w-full max-w-none translate-x-[-50%] translate-y-[-50%] flex-col rounded-none border-0 p-0 gap-0 overflow-hidden md:max-w-[700px] md:h-auto md:max-h-[90vh] md:rounded-lg md:border md:p-6 md:gap-4">
+        {isMobile ? (
+          <div className="flex flex-none items-center gap-2 border-b px-3 py-2">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onClose}
+              aria-label={t('manageJourneyDialog.close')}
+              disabled={isRenaming || isAddingCollaborator || isUpdatingCollaborator || isDeletingJourney || isUpdatingPublicStatus || isSettingPassphrase}
+            >
+              <X className="h-5 w-5" />
+            </Button>
+            <h2 className="truncate text-base font-bold">{journey?.name}</h2>
+          </div>
+        ) : (
+          <DialogHeader>
+            <DialogTitle>{t('manageJourneyDialog.manageJourney', { journeyName: journey?.name })}</DialogTitle>
+            <DialogDescription>
+              {t('manageJourneyDialog.updateDetailsCollaborators')}
+            </DialogDescription>
+          </DialogHeader>
+        )}
+        <div className="flex-grow overflow-y-auto p-4 space-y-4">
           {/* Journey Owner */}
           <div className="border rounded-md p-4 bg-muted/50">
             <h3 className="text-lg font-semibold mb-2">{t('manageJourneyDialog.journeyOwner')}</h3>
@@ -624,15 +665,15 @@ const ManageJourneyDialog: React.FC<ManageJourneyDialogProps> = ({
             </p>
 
             {/* Journey Name input */}
-            <div className="grid grid-cols-4 items-center gap-4 mb-4">
-              <Label htmlFor="journey-name" className="text-right">
+            <div className="mb-4 flex flex-col gap-1.5 md:grid md:grid-cols-4 md:items-center md:gap-4">
+              <Label htmlFor="journey-name" className="md:text-right">
                 {t('manageJourneyDialog.journeyName')}
               </Label>
               <Input
                 id="journey-name"
                 value={journeyName}
                 onChange={(e) => setJourneyName(e.target.value)}
-                className="col-span-3"
+                className="md:col-span-3"
                 placeholder={t('createJourneyDialog.mySummerTrip')}
                 disabled={isRenaming || !canEditJourneyName}
               />
@@ -655,8 +696,8 @@ const ManageJourneyDialog: React.FC<ManageJourneyDialogProps> = ({
 
             {/* Color Scheme Section */}
             {canManageJourney && (
-              <div className="grid grid-cols-4 items-center gap-4 mt-4">
-                <Label htmlFor="journey-color-scheme" className="text-right">
+              <div className="mt-4 flex flex-col gap-1.5 md:grid md:grid-cols-4 md:items-center md:gap-4">
+                <Label htmlFor="journey-color-scheme" className="md:text-right">
                   {t('colorScheme.label')}
                 </Label>
                 <Select
@@ -664,7 +705,7 @@ const ManageJourneyDialog: React.FC<ManageJourneyDialogProps> = ({
                   onValueChange={handleJourneyColorSchemeChange}
                   disabled={isUpdatingColorScheme}
                 >
-                  <SelectTrigger id="journey-color-scheme" className="col-span-3">
+                  <SelectTrigger id="journey-color-scheme" className="md:col-span-3">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -889,88 +930,90 @@ const ManageJourneyDialog: React.FC<ManageJourneyDialogProps> = ({
                         </div>
                       </div>
                       <div className="flex items-center space-x-1">
-                        <ToggleGroup
-                          type="multiple"
-                          value={[
-                            collab.can_publish_posts ? 'publish' : '',
-                            collab.can_modify_post ? 'modify' : '',
-                            collab.can_delete_posts ? 'delete' : '',
-                          ].filter(Boolean)}
-                          onValueChange={(newValues: string[]) => {
-                            handleUpdateCollaboratorPermissions(collab.user_id, {
-                              ...collab,
-                              can_read_posts: true,
-                              can_publish_posts: newValues.includes('publish'),
-                              can_modify_post: newValues.includes('modify'),
-                              can_delete_posts: newValues.includes('delete'),
-                            });
-                          }}
-                          className="flex space-x-1"
-                          disabled={isUpdatingCollaborator || isAddingCollaborator || !canManageJourney || isSettingPassphrase || isUpdatingPublicStatus}
-                        >
-                          {/* Can publish posts */}
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <ToggleGroupItem
-                                value="publish"
-                                aria-label={t('manageJourneyDialog.allowCreatePosts')}
-                                className={cn(
-                                  "h-7 w-7 p-0",
-                                  collab.can_publish_posts
-                                    ? "bg-primary/10 text-primary hover:bg-primary/20"
-                                    : "bg-destructive/10 text-destructive hover:bg-destructive/20"
-                                )}
-                              >
-                                <PlusCircle className="h-4 w-4" />
-                              </ToggleGroupItem>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              <p>{t('manageJourneyDialog.allowCreatePosts')}</p>
-                            </TooltipContent>
-                          </Tooltip>
+                        {!isMobile && (
+                          <ToggleGroup
+                            type="multiple"
+                            value={[
+                              collab.can_publish_posts ? 'publish' : '',
+                              collab.can_modify_post ? 'modify' : '',
+                              collab.can_delete_posts ? 'delete' : '',
+                            ].filter(Boolean)}
+                            onValueChange={(newValues: string[]) => {
+                              handleUpdateCollaboratorPermissions(collab.user_id, {
+                                ...collab,
+                                can_read_posts: true,
+                                can_publish_posts: newValues.includes('publish'),
+                                can_modify_post: newValues.includes('modify'),
+                                can_delete_posts: newValues.includes('delete'),
+                              });
+                            }}
+                            className="flex space-x-1"
+                            disabled={isUpdatingCollaborator || isAddingCollaborator || !canManageJourney || isSettingPassphrase || isUpdatingPublicStatus}
+                          >
+                            {/* Can publish posts */}
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <ToggleGroupItem
+                                  value="publish"
+                                  aria-label={t('manageJourneyDialog.allowCreatePosts')}
+                                  className={cn(
+                                    "h-7 w-7 p-0",
+                                    collab.can_publish_posts
+                                      ? "bg-primary/10 text-primary hover:bg-primary/20"
+                                      : "bg-destructive/10 text-destructive hover:bg-destructive/20"
+                                  )}
+                                >
+                                  <PlusCircle className="h-4 w-4" />
+                                </ToggleGroupItem>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                <p>{t('manageJourneyDialog.allowCreatePosts')}</p>
+                              </TooltipContent>
+                            </Tooltip>
 
-                          {/* Can modify posts */}
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <ToggleGroupItem
-                                value="modify"
-                                aria-label={t('manageJourneyDialog.allowEditPosts')}
-                                className={cn(
-                                  "h-7 w-7 p-0",
-                                  collab.can_modify_post
-                                    ? "bg-primary/10 text-primary hover:bg-primary/20"
-                                    : "bg-destructive/10 text-destructive hover:bg-destructive/20"
-                                )}
-                              >
-                                <Pencil className="h-4 w-4" />
-                              </ToggleGroupItem>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              <p>{t('manageJourneyDialog.allowEditPosts')}</p>
-                            </TooltipContent>
-                          </Tooltip>
+                            {/* Can modify posts */}
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <ToggleGroupItem
+                                  value="modify"
+                                  aria-label={t('manageJourneyDialog.allowEditPosts')}
+                                  className={cn(
+                                    "h-7 w-7 p-0",
+                                    collab.can_modify_post
+                                      ? "bg-primary/10 text-primary hover:bg-primary/20"
+                                      : "bg-destructive/10 text-destructive hover:bg-destructive/20"
+                                  )}
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </ToggleGroupItem>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                <p>{t('manageJourneyDialog.allowEditPosts')}</p>
+                              </TooltipContent>
+                            </Tooltip>
 
-                          {/* Can delete posts */}
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <ToggleGroupItem
-                                value="delete"
-                                aria-label={t('manageJourneyDialog.allowDeletePosts')}
-                                className={cn(
-                                  "h-7 w-7 p-0",
-                                  collab.can_delete_posts
-                                    ? "bg-primary/10 text-primary hover:bg-primary/20"
-                                    : "bg-destructive/10 text-destructive hover:bg-destructive/20"
-                                )}
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </ToggleGroupItem>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              <p>{t('manageJourneyDialog.allowDeletePosts')}</p>
-                            </TooltipContent>
-                          </Tooltip>
-                        </ToggleGroup>
+                            {/* Can delete posts */}
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <ToggleGroupItem
+                                  value="delete"
+                                  aria-label={t('manageJourneyDialog.allowDeletePosts')}
+                                  className={cn(
+                                    "h-7 w-7 p-0",
+                                    collab.can_delete_posts
+                                      ? "bg-primary/10 text-primary hover:bg-primary/20"
+                                      : "bg-destructive/10 text-destructive hover:bg-destructive/20"
+                                  )}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </ToggleGroupItem>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                <p>{t('manageJourneyDialog.allowDeletePosts')}</p>
+                              </TooltipContent>
+                            </Tooltip>
+                          </ToggleGroup>
+                        )}
                         <Button
                           variant="destructive"
                           size="icon"
@@ -982,13 +1025,79 @@ const ManageJourneyDialog: React.FC<ManageJourneyDialogProps> = ({
                         </Button>
                       </div>
                     </div>
+                    {isMobile && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        <PermissionChip
+                          active={collab.can_publish_posts}
+                          label={t('manageJourneyDialog.permPublish')}
+                          disabled={isUpdatingCollaborator || isAddingCollaborator || !canManageJourney || isSettingPassphrase || isUpdatingPublicStatus}
+                          onClick={() => handleUpdateCollaboratorPermissions(collab.user_id, {
+                            ...collab,
+                            can_read_posts: true,
+                            can_publish_posts: !collab.can_publish_posts,
+                          })}
+                        />
+                        <PermissionChip
+                          active={collab.can_modify_post}
+                          label={t('manageJourneyDialog.permModify')}
+                          disabled={isUpdatingCollaborator || isAddingCollaborator || !canManageJourney || isSettingPassphrase || isUpdatingPublicStatus}
+                          onClick={() => handleUpdateCollaboratorPermissions(collab.user_id, {
+                            ...collab,
+                            can_read_posts: true,
+                            can_modify_post: !collab.can_modify_post,
+                          })}
+                        />
+                        <PermissionChip
+                          active={collab.can_delete_posts}
+                          label={t('manageJourneyDialog.permDelete')}
+                          disabled={isUpdatingCollaborator || isAddingCollaborator || !canManageJourney || isSettingPassphrase || isUpdatingPublicStatus}
+                          onClick={() => handleUpdateCollaboratorPermissions(collab.user_id, {
+                            ...collab,
+                            can_read_posts: true,
+                            can_delete_posts: !collab.can_delete_posts,
+                          })}
+                        />
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
             )}
           </div>
+          {/* Mobile danger zone (mockup A): isolated red card at the bottom,
+              desktop keeps the destructive button in the footer. */}
+          {isMobile && canDeleteThisJourney && (
+            <div className="rounded-md border border-destructive/30 bg-destructive/5 p-4">
+              <h3 className="mb-1 text-sm font-bold text-destructive">{t('manageJourneyDialog.dangerZone')}</h3>
+              <p className="mb-3 text-xs text-muted-foreground">{t('manageJourneyDialog.dangerZoneHint')}</p>
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button
+                    variant="destructive"
+                    className="w-full"
+                    disabled={isDeletingJourney || isRenaming || isAddingCollaborator || isUpdatingCollaborator || isUpdatingPublicStatus || isSettingPassphrase}
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    {t('manageJourneyDialog.deleteJourney')}
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>{t('adminPage.areYouSure')}</AlertDialogTitle>
+                    <AlertDialogDescription dangerouslySetInnerHTML={{ __html: t('manageJourneyDialog.deleteJourneyDescription', { journeyName: journey.name }) }} />
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel className="w-full sm:w-auto">{t('common.cancel')}</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleDeleteJourney} className="w-full sm:w-auto">
+                      {t('adminPage.continue')}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </div>
+          )}
         </div>
-        <DialogFooter className="flex flex-wrap justify-end gap-2 pt-4">
+        <DialogFooter className="hidden flex-wrap justify-end gap-2 pt-4 md:flex">
           {canDeleteThisJourney && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
