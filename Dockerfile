@@ -19,12 +19,9 @@ WORKDIR /app/frontend
 COPY package.json package-lock.json* ./
 RUN npm ci
 COPY . .
-# Map tiles provider (build-time, overridable): VITE_MAP_TILES_URL template
-# and VITE_MAP_TILES_KEY. No key → the frontend falls back to OpenStreetMap
-# tiles darkened by a CSS filter (no provider, no key).
-ARG VITE_MAP_TILES_KEY=""
-ARG VITE_MAP_TILES_URL=""
-ENV VITE_API_BASE_URL=/api VITE_MAP_TILES_KEY=$VITE_MAP_TILES_KEY VITE_MAP_TILES_URL=$VITE_MAP_TILES_URL
+# Map tiles are configured server-side (backend config.yaml + docker secret,
+# served at runtime via GET /api/config) — nothing baked into the bundle.
+ENV VITE_API_BASE_URL=/api
 RUN npm run build
 
 # Stage 4: Final image

@@ -371,9 +371,11 @@ and ManageAccountDialog — it overlapped the top-bar publish/save button.
   hot zones rejected), keyboard ← →, scene slides in on change
   (`adv-scene-in-*`), reading position rewound to the hero screen.
   requestFullscreen API dropped entirely (iOS-incompatible, no longer
-  needed). Fullscreen original only ever fetched by... not fetched at
-  all in the desktop dialog now — variant w800/w1600 only, plus the
-  blurred backdrop uses the original as CSS background.
+  needed). The desktop dialog never fetches the original file as an
+  <img> src anymore — the stage shows the w800/w1600 variant, and the
+  original appears only as the blurred backdrop's CSS background.
+  (v2.0.1: the backdrop now uses the dialog variant too — the original
+  is only loaded by the zoom layer; see the v2.0.1 section.)
 - **Order fix**: Index's handleNext/PreviousPost indexed `posts`
   (unsorted) while the click index came from `displayedPosts` (sorted) —
   the article view now follows the current feed sort. `newerDirection`
@@ -387,6 +389,58 @@ and ManageAccountDialog — it overlapped the top-bar publish/save button.
   buttons removed everywhere (drag/dblclick/pinch kept). Key in local
   `.env` (gitignored) and GH secret `VITE_MAP_TILES_KEY` for CI builds
   (docker-publish.yml build-args).
+  (v2.0.1: tiles config moved to runtime server env vars — the
+  VITE_MAP_TILES_* build args no longer exist; see the v2.0.1 section.)
 - `fullSizeUrl` consolidated as an export of `mediaUrls.ts` (was private
   in PostMediaFrame + MobileArticleView).
 - i18n: `mobileArticleView.place` / `photoFullscreen`, 4 locales.
+
+## v2.0.1 — prod regression fixes + map tiles server config + dissolve transitions
+
+- **Photo stacking on transitions (reported on prod)**: root causes were
+  (a) StagePhoto not remounting on article change, so the previous
+  article's photo lingered as a layer, (b) an entrance zoom animation on
+  the photo playing AFTER the scene slide (the "pop in"), (c) the blurred
+  backdrop reloading the 6 MB original on every article change (dark
+  flash). All fixed: StagePhoto remounts per article (`key={post.id}`),
+  the photo carries NO animation of its own on article change (appears
+  once decoded, carried by the article transition), and the backdrop
+  uses the dialog variant (w800/w1600, ~30 KB). The original file is now
+  loaded ONLY by the desktop zoom layer.
+- **Transition style locked: "sequential dissolve"** (chosen live via a
+  temporary T-key cycler over 4 candidates, cycler removed afterwards).
+  Article change: ghost layer of the leaving article (self-contained —
+  own blurred backdrop + static screens via `renderScreens(prevPost,
+  ghost)`, mobile-style live/ghost parametrization) fades out 220 ms
+  while the live scroller fades in 300 ms with a 180 ms delay — never
+  two photos at full opacity. Photo change: old layer fades out, new
+  fades in once decoded (`adv-photo-fade-*`). CSS: `adv-dissolve-*`,
+  `adv-photo-fade-*` in globals.css (push/scene/full candidates removed).
+  Mobile article pager unchanged (opaque full-width translation).
+- **Location chips**: reverse geocoding via Nominatim
+  (`src/utils/placeName.ts` — localStorage + in-memory cache per
+  coordinates, 5 s timeout, shortest sensible name: POI name → locality
+  → first display_name segment). Icon always present when a post has
+  coordinates; text only when resolved; generic "lieu" chip and the
+  header MapPin removed. Applied at all three spots (mobile I3 chip,
+  desktop veil, desktop map card).
+- **Map tiles served at runtime from docker env vars** (user directive:
+  env vars, not yaml/secrets): backend reads `MAP_TILES_LIGHT` /
+  `MAP_TILES_DARK` / `MAP_TILES_KEY` (docker-compose, defaults baked in
+  `backend/src/config.ts`, real values in gitignored `.env` like
+  `JWT_SECRET`) and exposes them on public `GET /api/config`
+  (`backend/src/routes/configRoutes.ts`). Frontend fetches at bootstrap
+  (`src/config/mapTiles.ts`), MapComponent picks positron (light) /
+  darkmatter (dark) per resolved theme; no-key fallback = OSM +
+  `.matka-map-dark` CSS filter in dark theme only. All build-time
+  `VITE_MAP_TILES_*` gone (Dockerfile, compose, GH workflow,
+  `.env.example`). The earlier yaml + docker-secret approach was
+  dropped before ever being deployed.
+- **Desktop fullscreen restored**: Maximize button on the stage photo →
+  CSS zoom layer (`fixed inset-0`, original full resolution, native
+  pinch/scroll, backdrop click or ✕ to close). requestFullscreen stays
+  abandoned.
+- Prod deploy (tamerlan, done by the user): add `MAP_TILES_KEY` to the
+  stack `.env`, `docker compose pull && up -d`, then purge the dead
+  thumbnail cache: `find backend/uploads/thumbs \( -name '*.w800.jpg'
+  -o -name '*.w800.png' \) -delete`.

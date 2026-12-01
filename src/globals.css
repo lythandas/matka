@@ -665,22 +665,25 @@
 /* Mobile article view — horizontal slide transition between articles
    (horizontal reader: swipe left/right navigates articles). fingerDir > 0 =
    finger moved left = toward the next list item: the leaving article exits
-   left, the entering one comes from the right. */
+   left, the entering one comes from the right. Pager-style: both layers
+   travel the full width in tandem — the opaque ghost (z-10) slides away and
+   reveals the live layer entering from behind, never crossing or blending
+   (the previous opacity fades made the two articles overlap mid-slide). */
 @keyframes mav-h-in-right {
-  from { transform: translateX(60%); opacity: 0.4; }
-  to { transform: translateX(0); opacity: 1; }
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
 }
 @keyframes mav-h-in-left {
-  from { transform: translateX(-60%); opacity: 0.4; }
-  to { transform: translateX(0); opacity: 1; }
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
 }
 @keyframes mav-h-out-left {
-  from { transform: translateX(0); opacity: 1; }
-  to { transform: translateX(-60%); opacity: 0; }
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
 }
 @keyframes mav-h-out-right {
-  from { transform: translateX(0); opacity: 1; }
-  to { transform: translateX(60%); opacity: 0; }
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
 }
 .mav-h-in-next { animation: mav-h-in-right 0.32s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
 .mav-h-in-prev { animation: mav-h-in-left 0.32s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
@@ -697,21 +700,34 @@
   filter: blur(30px) brightness(0.42) saturate(1.1);
   transform: scale(1.12); /* hide the blur's softened edges */
 }
-@keyframes adv-photo-in {
-  from { opacity: 0; transform: scale(1.035); }
-  to { opacity: 1; transform: scale(1); }
+/* Photo change, dissolve: pure opacity (no zoom — a scale-in reads as a
+   pop after the transition). Sequential: the old photo fades out, the
+   new one fades in once its bitmap is decoded, never both stacked at
+   full opacity. */
+@keyframes adv-photo-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
-.adv-photo-enter { animation: adv-photo-in 0.38s ease both; }
-@keyframes adv-scene-in-right {
-  from { transform: translateX(9%); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
+@keyframes adv-photo-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
-@keyframes adv-scene-in-left {
-  from { transform: translateX(-9%); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
+.adv-photo-fade-out { animation: adv-photo-fade-out 0.22s ease both; }
+.adv-photo-fade-in { animation: adv-photo-fade-in 0.3s ease both; }
+/* Article change (dissolve): the leaving article renders as a
+   self-contained ghost layer (own blur + screens) fading out while the
+   live scroller fades in — sequential, no lateral movement, never two
+   photos at full opacity, and no photo re-animates on arrival. */
+@keyframes adv-dissolve-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
-.adv-scene-in-next { animation: adv-scene-in-right 0.34s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
-.adv-scene-in-prev { animation: adv-scene-in-left 0.34s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
+@keyframes adv-dissolve-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.adv-dissolve-out { animation: adv-dissolve-out 0.22s ease both; }
+.adv-dissolve-in { animation: adv-dissolve-in 0.3s ease 0.18s both; }
 
 /* Map — darkened OpenStreetMap fallback (no tile provider configured):
    same dark look as provider "dark" styles, zero key, zero dependency. */

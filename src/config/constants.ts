@@ -17,20 +17,5 @@ export const SUPPORTED_MEDIA_TYPES = `${SUPPORTED_IMAGE_TYPES},image/heic,image/
 export const PUBLIC_JOURNEY_PASSPHRASE_SESSION_DURATION_SECONDS = 3600; // 1 hour
 
 // ── Map tiles ────────────────────────────────────────────────────────────────
-// Provider URL template (overridable via VITE_MAP_TILES_URL to switch style or
-// provider at will) and its API key (VITE_MAP_TILES_KEY). With no key the map
-// falls back to OpenStreetMap tiles darkened by a CSS filter — no provider
-// dependency, no key leak. Default: MapTiler "darkmatter" raster style.
-// NB: `||`, not `??` — build args arrive as EMPTY STRINGS when unset (docker
-// compose / CI), and an empty string must fall back to the default too.
-export const MAP_TILES_URL_TEMPLATE: string =
-  (import.meta.env.VITE_MAP_TILES_URL || "").trim() ||
-  "https://api.maptiler.com/maps/darkmatter/{z}/{x}/{y}.png?key={key}";
-export const MAP_TILES_KEY: string =
-  (import.meta.env.VITE_MAP_TILES_KEY || "").trim();
-
-/** Resolved tile URL (template with {key} substituted), or "" → darkened OSM. */
-export function mapTilesUrl(): string {
-  if (!MAP_TILES_KEY) return "";
-  return MAP_TILES_URL_TEMPLATE.replace("{key}", encodeURIComponent(MAP_TILES_KEY));
-}
+// Configured server-side (backend config.yaml + docker secret) and fetched at
+// runtime — see src/config/mapTiles.ts. Nothing here at build time anymore.

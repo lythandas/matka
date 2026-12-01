@@ -13,6 +13,7 @@ import journeyRoutes from './routes/journeyRoutes';
 import postRoutes from './routes/postRoutes';
 import mediaRoutes from './routes/mediaRoutes';
 import publicJourneyRoutes from './routes/publicJourneyRoutes';
+import configRoutes from './routes/configRoutes';
 import thumbnailRoutes from './routes/thumbnailRoutes';
 import uploadRoutes from './routes/uploadRoutes';
 import { authenticate } from './auth';
@@ -39,6 +40,7 @@ fastify.register(async (apiScope) => {
   });
   apiScope.register(userRoutes);
   apiScope.register(publicJourneyRoutes);
+  apiScope.register(configRoutes);
   apiScope.register(async (authenticatedInstance) => {
     authenticatedInstance.addHook('preHandler', authenticate);
     authenticatedInstance.register(protectedUserRoutes, { prefix: '/users' });

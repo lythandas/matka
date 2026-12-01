@@ -25,6 +25,7 @@ import {
   fullSizeUrl,
 } from "@/utils/mediaUrls";
 import { resolveArticleSwipe, SWIPE_THRESHOLD } from "@/utils/articleGestures";
+import { usePlaceName } from "@/utils/placeName";
 
 export interface MobileArticleViewProps {
   post: Post;
@@ -86,6 +87,11 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
   // Slide transition: the leaving article (ghost layer) + its direction
   // (fingerDir +1 = finger moved left = toward the next list item).
   const [slide, setSlide] = useState<{ fingerDir: 1 | -1; prevPost: Post } | null>(null);
+
+  // Short place name for the location chip (reverse geocoding of the live
+  // post's coordinates — the ghost layer shows the icon only, it lives for
+  // the 320 ms of the slide).
+  const placeName = usePlaceName(post.coordinates);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const gesture = useRef<GestureState>({ mode: null, startX: 0, startY: 0, inPhoto: false });
@@ -545,7 +551,7 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
               />
               <span className="absolute top-2 left-2 z-[400] pointer-events-none flex items-center gap-1.5 text-xs text-foreground bg-card/85 border border-border rounded-full px-2.5 py-1 backdrop-blur-sm">
                 <MapPin className="h-3.5 w-3.5 text-primary" />
-                {t("mobileArticleView.place")}
+                {!ghost && placeName}
               </span>
             </div>
           ) : (

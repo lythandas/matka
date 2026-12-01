@@ -1,11 +1,25 @@
 "use client";
 
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import L from 'leaflet';
 import { showError } from '@/utils/toast';
 import { Post } from '@/types';
-import { mapTilesUrl } from '@/config/constants';
 import { cn } from '@/lib/utils';
+import { useTheme } from 'next-themes';
+import { loadMapTilesConfig, resolveTilesUrl, MapTilesRuntime } from '@/config/mapTiles';
+
+const MAPTILER_ATTRIBUTION =
+  '&copy; <a href="https://www.maptiler.com/copyright">MapTiler</a> ' +
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const OSM_TILES_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+const OSM_ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+
+function addTileLayer(map: L.Map, url: string): L.TileLayer {
+  return L.tileLayer(url, {
+    attribution: url.includes('maptiler') ? MAPTILER_ATTRIBUTION : OSM_ATTRIBUTION,
+  }).addTo(map);
+}
 
 // Halo pastille marker (dark-theme pin, replaces Leaflet's default red pin
 // that clashed with the app's dark UI). Rendered as a divIcon: an indigo dot
@@ -46,12 +60,30 @@ const MapComponent: React.FC<MapComponentProps> = ({
 }) => {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
+  const { resolvedTheme } = useTheme();
+  // Runtime tiles config (server-side yaml + docker secret, one fetch shared
+  // by every instance). null while loading — the map is created once known.
+  const [tiles, setTiles] = useState<MapTilesRuntime | null>(null);
+  // Bumped when the map instance is (re)created, so the marker/size effects
+  // re-run against the new instance (they read mapRef, which is not reactive).
+  const [mapReady, setMapReady] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadMapTilesConfig().then((t) => {
+      if (!cancelled) setTiles(t);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // No zoom buttons anywhere in the article views (user directive): the map
   // keeps drag panning, double-click zoom and scroll/pinch, no chrome.
   useEffect(() => {
-    if (!mapContainerRef.current) return;
+    if (!mapContainerRef.current || !tiles) return;
 
     if (!mapRef.current) {
       mapRef.current = L.map(mapContainerRef.current, {
@@ -60,39 +92,43 @@ const MapComponent: React.FC<MapComponentProps> = ({
         zoomControl: false,
       });
 
-      const tilesUrl = mapTilesUrl();
-      if (tilesUrl) {
-        // Configured provider (default MapTiler darkmatter) — attribution
-        // required by the provider's terms.
-        L.tileLayer(tilesUrl, {
-          attribution:
-            '&copy; <a href="https://www.maptiler.com/copyright">MapTiler</a> ' +
-            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-        }).addTo(mapRef.current);
-      } else {
-        // No configured key: OpenStreetMap tiles, darkened by a CSS filter on
-        // the tile pane (class on the container, see globals.css).
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        }).addTo(mapRef.current);
-      }
+      const theme = resolvedTheme === 'light' ? 'light' : 'dark';
+      const tilesUrl = resolveTilesUrl(tiles, theme);
+      // No configured key: OpenStreetMap tiles, darkened by a CSS filter on
+      // the tile pane (class on the container, see globals.css).
+      tileLayerRef.current = addTileLayer(mapRef.current, tilesUrl || OSM_TILES_URL);
 
-      mapRef.current.on('error', (e: any) => {
+      mapRef.current.on('error', (e: L.LeafletEvent & { error?: Error }) => {
         console.error('Leaflet Map Error:', e.error);
         showError('Failed to load map tiles.');
       });
 
       markersLayerRef.current = L.layerGroup().addTo(mapRef.current);
+      setMapReady((n) => n + 1);
     }
 
     return () => {
       if (mapRef.current) {
         mapRef.current.remove();
         mapRef.current = null;
+        tileLayerRef.current = null;
         markersLayerRef.current = null;
       }
     };
-  }, []); // Empty dependency array means this runs once on mount
+    // resolvedTheme is read at creation only — theme changes afterwards are
+    // handled by the tile-swap effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tiles]);
+
+  // Theme change (light/dark tiles from the server config): swap the tile
+  // layer in place, keeping markers and view.
+  useEffect(() => {
+    if (!mapRef.current || !tileLayerRef.current || !tiles) return;
+    const theme = resolvedTheme === 'light' ? 'light' : 'dark';
+    const target = resolveTilesUrl(tiles, theme) || OSM_TILES_URL;
+    mapRef.current.removeLayer(tileLayerRef.current);
+    tileLayerRef.current = addTileLayer(mapRef.current, target);
+  }, [resolvedTheme, tiles]);
 
   // Effect for managing markers (runs when posts or coordinates change)
   useEffect(() => {
@@ -134,7 +170,7 @@ const MapComponent: React.FC<MapComponentProps> = ({
       currentMarkersLayer.addLayer(marker);
       currentMap.setView(latLng, zoom);
     }
-  }, [posts, coordinates, zoom, onMarkerClick]);
+  }, [posts, coordinates, zoom, onMarkerClick, mapReady]);
 
   // Effect for invalidating map size (runs when mapRefreshKey or map instance changes)
   useEffect(() => {
@@ -145,15 +181,16 @@ const MapComponent: React.FC<MapComponentProps> = ({
         currentMap.invalidateSize();
       }, 200);
     }
-  }, [mapRefreshKey, mapRef.current]); // Dependencies: mapRefreshKey, mapRef.current
+  }, [mapRefreshKey, mapReady]); // Dependencies: mapRefreshKey, mapReady
 
   return (
     <div
       ref={mapContainerRef}
       className={cn(
         'w-full h-64 rounded-md relative overflow-hidden z-0',
-        // Darkened-OSM fallback look (no-op when a tile provider is configured)
-        !mapTilesUrl() && 'matka-map-dark',
+        // Darkened-OSM fallback look (no-op when a tile provider is configured,
+        // and only in dark theme — light theme keeps OSM tiles as-is)
+        tiles && !tiles.key && resolvedTheme !== 'light' && 'matka-map-dark',
         className,
       )}
     />
