@@ -39,5 +39,8 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VITE_MAP_TILES_KEY=${{ secrets.VITE_MAP_TILES_KEY }}
+            VITE_MAP_TILES_URL=${{ secrets.VITE_MAP_TILES_URL }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

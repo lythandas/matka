@@ -4,13 +4,27 @@ import React, { useRef, useEffect } from 'react';
 import L from 'leaflet';
 import { showError } from '@/utils/toast';
 import { Post } from '@/types';
+import { mapTilesUrl } from '@/config/constants';
+import { cn } from '@/lib/utils';
 
-// Fix for default Leaflet icon paths
-delete (L.Icon.Default.prototype as any)._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon-2x.png',
-  iconUrl: 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon.png',
-  shadowUrl: 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-shadow.png',
+// Halo pastille marker (dark-theme pin, replaces Leaflet's default red pin
+// that clashed with the app's dark UI). Rendered as a divIcon: an indigo dot
+// with a soft halo ring, dropping a tiny stem.
+const MARKER_HTML = `
+<div style="position:relative;width:26px;height:26px">
+  <div style="position:absolute;inset:0;border-radius:50%;background:rgba(99,102,241,.28);
+              filter:blur(2px)"></div>
+  <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+              width:12px;height:12px;border-radius:50%;
+              background:#818cf8;border:2px solid #0b1220;
+              box-shadow:0 2px 8px rgba(0,0,0,.6)"></div>
+</div>`;
+
+const PIN_ICON = L.divIcon({
+  className: 'matka-pin',
+  html: MARKER_HTML,
+  iconSize: [26, 26],
+  iconAnchor: [13, 13],
 });
 
 interface MapComponentProps {
@@ -32,13 +46,13 @@ const MapComponent: React.FC<MapComponentProps> = ({
 }) => {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const markersLayerRef = useRef<L.LayerGroup | null>(null); // Renamed to markersLayerRef for clarity
+  const markersLayerRef = useRef<L.LayerGroup | null>(null);
 
-  // Effect for map initialization (runs once)
+  // No zoom buttons anywhere in the article views (user directive): the map
+  // keeps drag panning, double-click zoom and scroll/pinch, no chrome.
   useEffect(() => {
     if (!mapContainerRef.current) return;
 
-    // Initialize map only if it doesn't exist
     if (!mapRef.current) {
       mapRef.current = L.map(mapContainerRef.current, {
         center: [0, 0], // Default center, will be adjusted by markers or coordinates
@@ -46,11 +60,22 @@ const MapComponent: React.FC<MapComponentProps> = ({
         zoomControl: false,
       });
 
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-      }).addTo(mapRef.current);
-
-      L.control.zoom({ position: 'topright' }).addTo(mapRef.current);
+      const tilesUrl = mapTilesUrl();
+      if (tilesUrl) {
+        // Configured provider (default MapTiler darkmatter) — attribution
+        // required by the provider's terms.
+        L.tileLayer(tilesUrl, {
+          attribution:
+            '&copy; <a href="https://www.maptiler.com/copyright">MapTiler</a> ' +
+            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        }).addTo(mapRef.current);
+      } else {
+        // No configured key: OpenStreetMap tiles, darkened by a CSS filter on
+        // the tile pane (class on the container, see globals.css).
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(mapRef.current);
+      }
 
       mapRef.current.on('error', (e: any) => {
         console.error('Leaflet Map Error:', e.error);
@@ -60,7 +85,6 @@ const MapComponent: React.FC<MapComponentProps> = ({
       markersLayerRef.current = L.layerGroup().addTo(mapRef.current);
     }
 
-    // Cleanup function for the map
     return () => {
       if (mapRef.current) {
         mapRef.current.remove();
@@ -85,7 +109,7 @@ const MapComponent: React.FC<MapComponentProps> = ({
       posts.forEach((post, index) => {
         if (post.coordinates) {
           const latLng: L.LatLngExpression = [post.coordinates.lat, post.coordinates.lng];
-          const marker = L.marker(latLng);
+          const marker = L.marker(latLng, { icon: PIN_ICON });
 
           marker.on('click', () => {
             onMarkerClick?.(post, index);
@@ -106,11 +130,11 @@ const MapComponent: React.FC<MapComponentProps> = ({
       }
     } else if (coordinates) {
       const latLng: L.LatLngExpression = [coordinates.lat, coordinates.lng];
-      const marker = L.marker(latLng);
+      const marker = L.marker(latLng, { icon: PIN_ICON });
       currentMarkersLayer.addLayer(marker);
       currentMap.setView(latLng, zoom);
     }
-  }, [posts, coordinates, zoom, onMarkerClick]); // Dependencies: posts, coordinates, zoom, onMarkerClick
+  }, [posts, coordinates, zoom, onMarkerClick]);
 
   // Effect for invalidating map size (runs when mapRefreshKey or map instance changes)
   useEffect(() => {
@@ -124,7 +148,15 @@ const MapComponent: React.FC<MapComponentProps> = ({
   }, [mapRefreshKey, mapRef.current]); // Dependencies: mapRefreshKey, mapRef.current
 
   return (
-    <div ref={mapContainerRef} className={`w-full h-64 rounded-md relative overflow-hidden z-0 ${className}`} />
+    <div
+      ref={mapContainerRef}
+      className={cn(
+        'w-full h-64 rounded-md relative overflow-hidden z-0',
+        // Darkened-OSM fallback look (no-op when a tile provider is configured)
+        !mapTilesUrl() && 'matka-map-dark',
+        className,
+      )}
+    />
   );
 };
 

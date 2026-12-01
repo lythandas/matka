@@ -89,3 +89,15 @@ export function thumbnailUrl(
   if (sourceExt === "svg" || sourceExt === "gif") return url;
   return `/thumbs/${fileName.slice(0, dot)}.w${width}.webp`;
 }
+
+/**
+ * Full-resolution URL of an image media item, in the preference order used
+ * by every article view (zoom layer, failed-thumbnail retry, blurred
+ * backdrop). Consolidated here from the private copies that used to live in
+ * PostMediaFrame and MobileArticleView.
+ */
+export function fullSizeUrl(
+  image: { urls: { large?: string; original?: string; medium?: string } },
+): string {
+  return image.urls.large ?? image.urls.original ?? image.urls.medium ?? "";
+}

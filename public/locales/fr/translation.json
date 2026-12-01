@@ -432,6 +432,9 @@
   "mobileArticleView": {
     "keepPulling": "Continuer…",
     "olderArticle": "Article plus ancien",
+    "place": "Lieu",
+    "expandMap": "Agrandir la carte",
+    "photoFullscreen": "Photo en plein écran",
     "newerArticle": "Article plus récent"
   },
   "mobileComposer": {

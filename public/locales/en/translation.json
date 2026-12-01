@@ -432,6 +432,9 @@
   "mobileArticleView": {
     "keepPulling": "Keep pulling…",
     "olderArticle": "Older article",
+    "place": "Location",
+    "expandMap": "Expand map",
+    "photoFullscreen": "Fullscreen photo",
     "newerArticle": "Newer article"
   },
   "mobileComposer": {

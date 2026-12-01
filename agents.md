@@ -335,3 +335,58 @@ and ManageAccountDialog — it overlapped the top-bar publish/save button.
   as ManageJourneyDialog — appbar (✕ + title + Enregistrer), stacked
   label/field rows, built-in X hidden below md:, desktop footer
   `hidden md:flex`. ImageCropper untouched.
+
+## v2.0.0 — article views redesign (horizontal mobile reader + immersive desktop), dark maps, order fix
+
+- **MobileArticleView rewritten** (option A + I3, mockups
+  `mobile-article-redesign.html` / `article-integration-desktop.html`):
+  horizontal reader — swipe left/right navigates articles on the whole
+  screen (text included), vertical = native scroll of the single column
+  (photo → map band → text scroll together; `touch-action: pan-y`,
+  passive listeners, no preventDefault). The pull ring and vertical
+  navigation of v1.7.x are gone (globals.css keyframes `mav-in/out-*`
+  vertical replaced by horizontal `mav-h-*`). Photo zone `h-[46vh]`
+  object-cover (FILL, slight crop — letterbox abandoned per validated
+  mockup); carousel is a translated flex track; swiping past the
+  carousel's ends continues to the next/previous article; tap on the
+  photo (350 ms swipe-guard) or Maximize opens the CSS zoom layer.
+  Located posts: I3 map band `h-[120px]` under the photo, tap expands to
+  `70vh`, floating "place" chip (no coordinates — user directive);
+  located text-only keeps the 40vh map stand-in. Author header + ✕, no
+  counters. Android back (pushState/popstate), body scroll lock,
+  carousel preload and effectiveMediaIndex clamp carried over from
+  v1.7.1.
+- **PostDetailDialog rewritten (desktop)** — immersive mix
+  (`desktop-article-mix.html`, locked design): one fixed blurred
+  backdrop (current photo, blur 30px / brightness .42) behind the whole
+  screen; screen 1 = stage (photo ≤ 78vw × 64vh, title/date veil,
+  scroll hint) then, in the SAME scroller, the reading column (map card
+  240px + text, 660px, justified) rises over the same blur — no opaque
+  sheet. Photos: navrow as grid row 2 of the stage (exact photo width —
+  white chevrons at the ends, story-like segments centered between,
+  hidden on single-photo articles), crossfade 380 ms via stacked keyed
+  `<img>` layers (`StagePhoto`), next photo preloaded, chevrons clamp
+  (no wrap). NO counters (photo or article — user directive). Articles:
+  visible round side buttons at mid-height (click on the button ONLY —
+  hot zones rejected), keyboard ← →, scene slides in on change
+  (`adv-scene-in-*`), reading position rewound to the hero screen.
+  requestFullscreen API dropped entirely (iOS-incompatible, no longer
+  needed). Fullscreen original only ever fetched by... not fetched at
+  all in the desktop dialog now — variant w800/w1600 only, plus the
+  blurred backdrop uses the original as CSS background.
+- **Order fix**: Index's handleNext/PreviousPost indexed `posts`
+  (unsorted) while the click index came from `displayedPosts` (sorted) —
+  the article view now follows the current feed sort. `newerDirection`
+  prop deleted (horizontal nav is list-order by construction; public
+  page is DESC = list order too).
+- **Dark maps**: MapComponent uses the configured tile provider (default
+  MapTiler `darkmatter`, `VITE_MAP_TILES_URL` template + `VITE_MAP_TILES_KEY`
+  — empty-string build args fall back on `||`, not `??`) with no-key
+  fallback to OSM darkened by CSS filter (`.matka-map-dark`); halo
+  pastille divIcon pin replaces Leaflet's default red marker; zoom
+  buttons removed everywhere (drag/dblclick/pinch kept). Key in local
+  `.env` (gitignored) and GH secret `VITE_MAP_TILES_KEY` for CI builds
+  (docker-publish.yml build-args).
+- `fullSizeUrl` consolidated as an export of `mediaUrls.ts` (was private
+  in PostMediaFrame + MobileArticleView).
+- i18n: `mobileArticleView.place` / `photoFullscreen`, 4 locales.

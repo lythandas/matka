@@ -245,10 +245,10 @@ const Index = () => {
   }, [isMobile, viewMode]);
 
   const handleNextPost = () => {
-    if (selectedPostIndex !== null && selectedPostIndex < posts.length - 1) {
+    if (selectedPostIndex !== null && selectedPostIndex < displayedPosts.length - 1) {
       const nextIndex = selectedPostIndex + 1;
       setSelectedPostIndex(nextIndex);
-      setSelectedPostForDetail(posts[nextIndex]);
+      setSelectedPostForDetail(displayedPosts[nextIndex]);
     }
   };
 
@@ -256,7 +256,7 @@ const Index = () => {
     if (selectedPostIndex !== null && selectedPostIndex > 0) {
       const prevIndex = selectedPostIndex - 1;
       setSelectedPostIndex(prevIndex);
-      setSelectedPostForDetail(posts[prevIndex]);
+      setSelectedPostForDetail(displayedPosts[prevIndex]);
     }
   };
 
@@ -665,11 +665,10 @@ const Index = () => {
           isOpen={isDetailDialogOpen}
           onClose={handleCloseDetailDialog}
           currentIndex={selectedPostIndex !== null ? selectedPostIndex : -1}
-          totalPosts={posts.length}
+          totalPosts={displayedPosts.length}
           onNext={handleNextPost}
           onPrevious={handlePreviousPost}
           journey={selectedJourney}
-          newerDirection={sortOrder === 'desc' ? -1 : 1}
         />
       )}
 
