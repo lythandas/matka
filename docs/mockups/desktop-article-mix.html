@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matka — vue article desktop : mix immersif + lecture</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root {
+    --bg: #05070f; --bg2: #0b1220; --fg: #f1f5f9; --muted: #94a3b8;
+    --border: #1e293b; --accent: #6366f1;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #02030a; color: var(--fg);
+    padding: 32px 24px 64px; display: flex; flex-direction: column; align-items: center; gap: 16px;
+  }
+  h1 { font-size: 20px; }
+  .sub { color: var(--muted); font-size: 13px; max-width: 860px; line-height: 1.6; text-align: center; }
+  .sub b { color: var(--fg); }
+  .caption { font-size: 12.5px; color: var(--muted); max-width: 720px; line-height: 1.55; text-align: center; }
+  .caption b { color: var(--fg); }
+
+  .win {
+    width: 1080px; max-width: 96vw; height: 680px; border-radius: 14px; border: 1px solid #2a3346;
+    overflow: hidden; position: relative; background: #000;
+    box-shadow: 0 24px 60px rgba(0,0,0,.6); user-select: none;
+  }
+  .appbg { position: absolute; inset: 0; display: flex; filter: brightness(.25); }
+  .appbg .side { width: 210px; background: #0a0f1c; border-right: 1px solid var(--border);
+    padding: 18px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .appbg .side .b { height: 34px; border-radius: 8px; background: #16203a; }
+  .appbg .feed { flex: 1; padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+  .appbg .feed .c { height: 110px; border-radius: 10px; background: #101a30; }
+
+  .scroller { position: absolute; inset: 0; overflow-y: auto; scroll-snap-type: y proximity; z-index: 2; }
+
+  /* ---- écran 1 : immersif (D3) ---- */
+  .heroScreen { height: 100%; position: relative; scroll-snap-align: start; }
+  .bgblur { position: absolute; inset: -6%; background-size: cover; background-position: center;
+    filter: blur(30px) brightness(.4) saturate(1.15); transition: background-image .4s; }
+  .stage { position: absolute; top: 40px; left: 110px; right: 110px; bottom: 130px;
+    display: flex; align-items: center; justify-content: center; }
+  .stage img { max-width: 100%; max-height: 100%; object-fit: contain;
+    box-shadow: 0 30px 80px rgba(0,0,0,.7); border-radius: 8px; }
+  .pcount { position: absolute; top: 10px; right: 12px; font-size: 11px; color: rgba(255,255,255,.8);
+    background: rgba(0,0,0,.45); border-radius: 999px; padding: 3px 10px; }
+  .dots { position: absolute; bottom: 12px; left: 0; right: 0; display: flex; gap: 6px; justify-content: center; }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.4); cursor: pointer; }
+  .dots i.on { background: #fff; }
+  .capbar { position: absolute; left: 0; right: 0; bottom: 0; height: 120px;
+    background: linear-gradient(to top, rgba(5,7,15,.95), rgba(5,7,15,0));
+    display: flex; align-items: flex-end; padding: 0 60px 18px; }
+  .capbar h2 { font-size: 22px; text-shadow: 0 2px 12px rgba(0,0,0,.6); }
+  .capbar .meta { font-size: 12px; color: var(--muted); margin-top: 5px; display: flex; gap: 14px; }
+  .capbar .meta span { display: inline-flex; align-items: center; gap: 5px; }
+  .capbar .meta svg { width: 12px; height: 12px; }
+  .scrollhint { position: absolute; bottom: 16px; right: 60px; font-size: 12px; color: var(--muted);
+    display: flex; align-items: center; gap: 6px; animation: bob 1.8s ease-in-out infinite; }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
+
+  /* ---- écran 2 : lecture (D1) ---- */
+  .contentSheet { position: relative; margin-top: -28px; border-radius: 26px 26px 0 0;
+    background: var(--bg); border-top: 1px solid var(--border);
+    box-shadow: 0 -18px 40px rgba(0,0,0,.45); }
+  .snapTop { height: 1px; scroll-snap-align: start; }
+  .sheetInner { width: 660px; margin: 0 auto; padding: 34px 0 90px; }
+  .mchips { display: flex; gap: 8px; margin-bottom: 16px; }
+  .chip { font-size: 11px; color: var(--muted); background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 999px; padding: 3px 10px; display: inline-flex; align-items: center; gap: 5px; }
+  .chip svg { width: 11px; height: 11px; }
+  .sheetInner h2 { font-size: 28px; margin: 0 0 14px; line-height: 1.25; }
+  .mapcard { position: relative; height: 240px; border-radius: 18px; overflow: hidden;
+    border: 1px solid var(--border); margin-bottom: 22px; }
+  .mapcard .map { height: 100%; }
+  .mapcard .leaflet-container { background: #0d1526; }
+  .locchip { position: absolute; top: 12px; left: 12px; z-index: 500;
+    background: rgba(5,7,15,.85); border: 1px solid var(--border); border-radius: 10px;
+    padding: 6px 10px; font-size: 11.5px; color: var(--fg);
+    display: flex; align-items: center; gap: 6px; backdrop-filter: blur(4px); }
+  .locchip svg { width: 12px; height: 12px; color: var(--accent); }
+  .pin-a { width: 22px; height: 22px; border-radius: 50%; background: var(--accent);
+    border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(99,102,241,.35), 0 4px 10px rgba(0,0,0,.5); }
+  .mtext { font-size: 16px; line-height: 1.75; color: #cbd5e1; white-space: pre-line;
+    text-align: justify; hyphens: auto; }
+  .mnavhint { margin-top: 34px; font-size: 12px; color: var(--muted); text-align: center; }
+
+  .navarrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 30;
+    width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border);
+    background: rgba(11,18,32,.8); color: var(--fg); font-size: 20px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+  .navarrow:hover { background: var(--accent); border-color: var(--accent); }
+  .navarrow.l { left: 14px; } .navarrow.r { right: 14px; }
+  .winclose { position: absolute; top: 14px; right: 16px; z-index: 40; font-size: 14px; color: var(--muted);
+    border: 1px solid var(--border); background: rgba(11,18,32,.8); border-radius: 999px;
+    padding: 5px 12px; cursor: pointer; }
+
+  .leaflet-control-attribution { background: rgba(5,7,15,.7); color: #64748b; font-size: 9px; }
+  .leaflet-control-attribution a { color: #7c8ba1; }
+</style>
+</head>
+<body>
+<h1>Desktop — mix immersif + lecture (D3 × D1)</h1>
+<p class="sub">
+  <b>Écran d'ouverture immersif (D3)&nbsp;:</b> photo mise en scène sur fond flouté, titre et date en voile bas.
+  <b>Puis on scrolle ↓</b> — une feuille de lecture remonte par-dessus (arrondie, ombre), avec la carte de
+  localisation et le texte à mesure magazine (D1). En lecture, plus aucune image&nbsp;: la photo est restée
+  derrière, hors champ. Les flèches changent de photo puis d'article. Scroll réel, snap doux entre les
+  deux écrans. Cartes réelles (tuiles Carto — internet requis), photos de la stack locale.
+</p>
+
+<div class="win" id="winMix">
+  <div class="appbg"><div class="side"><div class="b"></div><div class="b"></div><div class="b"></div><div class="b"></div></div><div class="feed"><div class="c"></div><div class="c"></div><div class="c"></div></div></div>
+  <div class="scroller" id="scroller">
+    <div class="heroScreen">
+      <div class="bgblur" id="mixBg"></div>
+      <div class="stage">
+        <img id="mixImg" alt="">
+        <span class="pcount" id="mixCount"></span>
+        <div class="dots" id="mixDots"></div>
+      </div>
+      <div class="capbar">
+        <div>
+          <h2 id="mixTitle"></h2>
+          <div class="meta" id="mixMeta"></div>
+        </div>
+      </div>
+      <div class="scrollhint">↓ texte &amp; localisation</div>
+    </div>
+    <div class="contentSheet">
+      <div class="snapTop"></div>
+      <div class="sheetInner" id="mixSheet"></div>
+    </div>
+  </div>
+  <button class="navarrow l">‹</button><button class="navarrow r">›</button>
+  <button class="winclose">✕</button>
+</div>
+
+<p class="caption"><b>Détails&nbsp;:</b> le titre apparaît deux fois (voile de l'écran immersif, puis en tête
+de la feuille de lecture) pour rester visible pendant la lecture. La carte est absente pour les articles
+sans localisation. La feuille chevauche légèrement l'écran immersif (−28&nbsp;px) pour l'effet «&nbsp;monte
+par-dessus la scène&nbsp;». En implémentation&nbsp;: mêmes composants que D1 pour la feuille, fond flouté
+réutilisé de la vue zoom existante.</p>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+'use strict';
+const BASE = 'http://localhost:8080';
+const th = u => `${BASE}/thumbs/${u}-original.w800.webp`;
+const pinSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
+
+const ARTICLES = [
+  {
+    date: '30 nov. 2026', loc: 'Rennes', lat: 48.1034, lng: -1.63037, n: 12, idx: 4,
+    title: 'Café et vieux quartiers',
+    text: `Deux photos pour celui-ci, prises à une heure d'écart, même table, même café — la lumière avait complètement changé.\n\nFaites défiler : la feuille de lecture monte par-dessus la scène, la carte passe, puis le texte occupe tout l'écran. C'est le mix demandé — l'immersion du D3 en ouverture, l'espace de lecture du D1 en dessous.\n\nLe quartier Sainte-Anne à cette heure-ci est presque désert. Les colombages prennent une teinte dorée quand le soleil perce, et l'odeur des crêperies descend la rue jusqu'à la place. On s'est attardé longtemps, à ne rien faire de productif, ce qui est probablement la meilleure façon de visiter une ville.`,
+    photos: ['f1a4445e-98bb-4ab4-ab76-f26a2ca9f436', 'a86cd4a3-41a2-40c2-a765-f10c1aa38b5d'],
+  },
+  {
+    date: '27 nov. 2026', loc: 'Paris', lat: 48.8575, lng: 2.35138, n: 12, idx: 6,
+    title: 'Week-end à Paris',
+    text: `Direction Paris pour quelques jours, canal Saint-Martin au programme.\n\nArticle localisé lui aussi — même rendu de carte sombre, chip sans coordonnées.\n\nFin de journée le long du canal, terrasses encore pleines malgré la saison. On rentre à pieds depuis République, la ville sent la pluie chaude et les éclairs de réverbères sur l'eau. Le lendemain, marché des Enfants-Rouges puis une après-midi entière perdue dans le Marais, entre les cours d'immeubles et les vitrines de galerie qui ouvrent au hasard des portes cochères.`,
+    photos: ['130a243f-32df-4325-b54a-c6520ab5620c'],
+  },
+  {
+    date: '30 nov. 2026', loc: null, n: 12, idx: 5,
+    title: 'Rennes sous la pluie',
+    text: `Sans localisation : pas de carte, la feuille passe directement au texte.\n\nPetite échapée sous une pluie fine qui ne s'est jamais vraiment arrêtée — mais la ville a un charme fou avec les pavés luisants.\n\nCinq photos retenues sur la cinquantaine prise — la lumière grise rendait tout un peu cinématographique. La dernière a été prise depuis le pont de la Motte juste avant que la pluie reprenne, avec le contre-jour des lampadaires qui commence à peine à percer.`,
+    photos: ['d851be34-975b-413f-ae44-1bfe6cea662d', '0adb70ec-2c90-4dc0-a574-8ff969a35cf4', '130a243f-32df-4325-b54a-c6520ab5620c', '386df7b9-f56d-47bb-b24f-6f8a8fcc004a', '4d5614ab-1855-4dac-9360-e6ace3d62d84'],
+  },
+];
+
+const TILE_DARK = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+function ensureMap(el) {
+  if (!el || el._map) return el && el._map;
+  const m = L.map(el, {
+    center: [+el.dataset.lat, +el.dataset.lng], zoom: 14,
+    zoomControl: true, attributionControl: true, dragging: true,
+  });
+  L.tileLayer(TILE_DARK, { attribution: ATTR, subdomains: 'abcd', maxZoom: 20 }).addTo(m);
+  L.marker([+el.dataset.lat, +el.dataset.lng], {
+    icon: L.divIcon({ className: '', html: '<div class="pin-a"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }),
+  }).addTo(m);
+  el._map = m;
+  return m;
+}
+
+let mi = 0, mp = 0;
+function render() {
+  const a = ARTICLES[mi];
+  mp = Math.min(mp, a.photos.length - 1);
+  document.getElementById('scroller').scrollTop = 0;
+  document.getElementById('mixBg').style.backgroundImage = `url("${th(a.photos[mp])}")`;
+  const img = document.getElementById('mixImg');
+  img.src = th(a.photos[mp]);
+  document.getElementById('mixCount').textContent = `${mp + 1}/${a.photos.length}`;
+  document.getElementById('mixTitle').textContent = a.title;
+  document.getElementById('mixMeta').innerHTML =
+    `<span>🗓 ${a.date}</span>${a.loc ? `<span>${pinSvg}${a.loc}</span>` : ''}<span>${a.idx}/${a.n}</span>`;
+  document.getElementById('mixDots').innerHTML =
+    a.photos.map((_, i) => `<i class="${i === mp ? 'on' : ''}"></i>`).join('');
+  document.querySelectorAll('#mixDots i').forEach((d, i) => d.addEventListener('click', () => {
+    mp = i; render();
+  }));
+  document.getElementById('mixSheet').innerHTML = `
+    <div class="mchips"><span class="chip">🗓 ${a.date}</span>${a.loc ? `<span class="chip">${pinSvg}${a.loc}</span>` : ''}</div>
+    <h2>${a.title}</h2>
+    ${a.loc ? `<div class="mapcard"><div class="map" data-lat="${a.lat}" data-lng="${a.lng}"></div><div class="locchip">${pinSvg}${a.loc}</div></div>` : ''}
+    <p class="mtext">${a.text}</p>
+    <div class="mnavhint">‹ → photo précédente · photo suivante ← · en bout de carrousel = article suivant</div>`;
+  ensureMap(document.querySelector('#mixSheet .map'));
+}
+
+document.querySelector('#winMix .navarrow.l').addEventListener('click', () => {
+  mp = (mp - 1 + ARTICLES[mi].photos.length) % ARTICLES[mi].photos.length; render();
+});
+document.querySelector('#winMix .navarrow.r').addEventListener('click', () => {
+  if (mp === ARTICLES[mi].photos.length - 1) { mi = (mi + 1) % ARTICLES.length; mp = 0; }
+  else mp++;
+  render();
+});
+
+render();
+</script>
+</body>
+</html>

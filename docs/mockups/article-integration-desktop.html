@@ -71,6 +71,7 @@
   .mapcard { position: relative; margin: 12px 14px 0; height: 220px; border-radius: 16px;
     overflow: hidden; border: 1px solid var(--border); flex: none; }
   .mapcard .leaflet-container { background: #0d1526; }
+  .mapcard .map, .mapstrip .map { height: 100%; }
   .locchip {
     position: absolute; top: 10px; left: 10px; z-index: 500;
     background: rgba(5,7,15,.85); border: 1px solid var(--border); border-radius: 10px;
@@ -307,7 +308,8 @@ function ensureMap(el) {
   el._map = m;
   return m;
 }
-const locchip = a => `<div class="locchip">${pinSvg}${a.loc} <small>${a.lat.toFixed(3)}, ${a.lng.toFixed(3)}</small></div>`;
+const locchip = a => a.loc
+  ? `<div class="locchip">${pinSvg}${a.loc}</div>` : '';
 const mapDiv = (a, zoom) => a.loc
   ? `<div class="map" data-lat="${a.lat}" data-lng="${a.lng}" data-zoom="${zoom}"></div>` : '';
 
