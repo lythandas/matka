@@ -57,7 +57,7 @@
 
   /* rangée de navigation photo : chevrons blancs alignés sur les bords de l'image, au niveau des segments */
   .stageWrap { position: relative; display: flex; flex-direction: column; align-items: center; }
-  .navrow { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 14px; }
+  .navrow { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 14px; }
   .pchev { border: none; background: transparent; color: #fff; cursor: pointer;
     width: 34px; height: 34px; font-size: 24px; border-radius: 50%; flex: none;
     display: flex; align-items: center; justify-content: center;
@@ -65,7 +65,7 @@
   .pchev:hover { background: var(--accent); text-shadow: none; transform: scale(1.1); }
 
   /* barre de segments façon stories */
-  .segs { display: flex; gap: 5px; flex: 1; max-width: 420px; }
+  .segs { display: flex; gap: 5px; flex: none; width: min(420px, 60%); }
   .segs i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.32);
     cursor: pointer; transition: background .2s; }
   .segs i:hover { background: rgba(255,255,255,.6); }
