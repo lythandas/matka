@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matka — rendu de la carte : propositions</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root {
+    --bg: #05070f; --bg2: #0b1220; --fg: #f1f5f9; --muted: #94a3b8;
+    --border: #1e293b; --accent: #6366f1;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #02030a; color: var(--fg);
+    padding: 32px 24px; display: flex; flex-direction: column; align-items: center; gap: 20px;
+  }
+  h1 { font-size: 20px; }
+  .sub { color: var(--muted); font-size: 13px; max-width: 940px; line-height: 1.6; text-align: center; }
+  .sub b { color: var(--fg); }
+  .row { display: flex; gap: 36px; flex-wrap: wrap; justify-content: center; }
+  .opt { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .opt h2 { font-size: 15px; }
+  .opt .tag { font-size: 11px; color: var(--muted); }
+  .caption { font-size: 12.5px; color: var(--muted); max-width: 340px; line-height: 1.55; }
+  .caption b { color: var(--fg); }
+  .note { font-size: 11px; color: #64748b; }
+
+  /* contexte : extrait d'article (option A retenue) — photo puis carte */
+  .panel {
+    width: 340px; background: var(--bg); border: 1px solid var(--border); border-radius: 20px;
+    overflow: hidden; display: flex; flex-direction: column;
+  }
+  .phead { display: flex; align-items: center; gap: 8px; padding: 12px 14px 8px; }
+  .chip {
+    font-size: 11px; color: var(--muted); background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 999px; padding: 3px 10px; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .chip svg { width: 11px; height: 11px; }
+  .panel .photo { height: 170px; overflow: hidden; }
+  .panel .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .panel .mapwrap { position: relative; height: 240px; z-index: 0; }
+  .panel .mapwrap .leaflet-container { background: #0d1526; }
+  .pfoot { padding: 10px 14px 14px; }
+  .pfoot h3 { font-size: 16px; margin-bottom: 4px; }
+  .pfoot p { font-size: 12px; color: #cbd5e1; line-height: 1.55; }
+
+  /* cartes Leaflet : coins arrondis internes + attribution discrète */
+  .mapwrap .leaflet-control-attribution {
+    background: rgba(5,7,15,.7); color: #64748b; font-size: 9px; border-radius: 6px 0 0 0;
+  }
+  .mapwrap .leaflet-control-attribution a { color: #7c8ba1; }
+  .mapwrap .leaflet-bar a { background: var(--bg2); color: var(--fg); border-color: var(--border); }
+
+  /* épingle A : pastille accent avec halo doux */
+  .pin-a {
+    width: 22px; height: 22px; border-radius: 50%; background: var(--accent);
+    border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(99,102,241,.35), 0 4px 10px rgba(0,0,0,.5);
+  }
+  /* épingle B : point minimal, anneau blanc */
+  .pin-b {
+    width: 14px; height: 14px; border-radius: 50%; background: #fff;
+    border: 3px solid rgba(5,7,15,.85); box-shadow: 0 0 0 5px rgba(255,255,255,.18);
+  }
+  /* épingle C : badge numéroté couleur voyage */
+  .pin-c {
+    width: 30px; height: 30px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+    background: #e11d48; border: 2px solid #fff; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 10px rgba(0,0,0,.5);
+  }
+  .pin-c span { transform: rotate(45deg); color: #fff; font-size: 12px; font-weight: 700; }
+
+  /* option B : chip de localisation posée sur la carte */
+  .locchip {
+    position: absolute; top: 10px; left: 10px; z-index: 500;
+    background: rgba(5,7,15,.85); border: 1px solid var(--border); border-radius: 10px;
+    padding: 6px 10px; font-size: 11.5px; color: var(--fg);
+    display: flex; align-items: center; gap: 6px; backdrop-filter: blur(4px);
+  }
+  .locchip svg { width: 12px; height: 12px; color: var(--accent); }
+  .locchip small { color: var(--muted); font-size: 10px; }
+
+  /* option C : teinte voyage + voile dégradé bas + libellé */
+  .tint-c .leaflet-tile-pane { filter: saturate(.55) hue-rotate(-18deg) brightness(.92); }
+  .scrim-c {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 84px; z-index: 400;
+    background: linear-gradient(to top, rgba(5,7,15,.92), rgba(5,7,15,0)); pointer-events: none;
+    display: flex; align-items: flex-end; padding: 0 14px 10px;
+  }
+  .scrim-c .lbl { font-size: 12px; font-weight: 600; color: #fff; display: flex; gap: 6px; align-items: center; }
+  .scrim-c .lbl svg { width: 12px; height: 12px; color: #fb7185; }
+</style>
+</head>
+<body>
+<h1>Rendu de la carte de localisation — 3 propositions</h1>
+<p class="sub">
+  <b>Actuel&nbsp;:</b> tuiles OpenStreetMap par défaut (rendu clair générique) + marqueur Leaflet rouge standard
+  — c'est ce qui fait « cheap » face au thème sombre de l'app. Les 3 propositions ci-dessous utilisent de
+  vraies tuiles interactives (pan/zoom fonctionnent) dans le contexte de l'article (photo, puis carte —
+  même style quand la carte remplace la photo d'un article sans image). Même lieu pour comparer&nbsp;: Rennes.
+</p>
+<div class="row">
+  <div class="opt">
+    <h2>A — Sombre carto <span class="tag">(recommandé)</span></h2>
+    <div class="panel">
+      <div class="phead">
+        <span class="chip">🗓 30 nov. 2026</span><span class="chip">📍 Rennes</span>
+      </div>
+      <div class="photo"><img src="http://localhost:8080/thumbs/130a243f-32df-4325-b54a-c6520ab5620c-original.w800.webp" alt=""></div>
+      <div class="mapwrap" id="mapA"></div>
+      <div class="pfoot"><h3>Rennes sous la pluie</h3><p>Carte sombre lisible (rues, parcs, labels), épingle pastille indigo avec halo.</p></div>
+    </div>
+    <p class="caption"><b>Tuiles Carto « dark » + épingle pastille.</b> La carte s'intègre au thème sombre
+    tout en gardant les noms de rues et quartiers lisibles — on garde la fonction « où suis-je&nbsp;? ».
+    Changement minimal dans le code&nbsp;: URL de tuiles + marqueur custom.</p>
+  </div>
+
+  <div class="opt">
+    <h2>B — Minimal sans labels</h2>
+    <div class="panel">
+      <div class="phead">
+        <span class="chip">🗓 30 nov. 2026</span><span class="chip">📍 Rennes</span>
+      </div>
+      <div class="photo"><img src="http://localhost:8080/thumbs/130a243f-32df-4325-b54a-c6520ab5620c-original.w800.webp" alt=""></div>
+      <div class="mapwrap" id="mapB">
+        <div class="locchip">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+          Rennes <small>48.103, -1.630</small>
+        </div>
+      </div>
+      <div class="pfoot"><h3>Rennes sous la pluie</h3><p>Fond quasi-uniforme, la localisation est portée par la chip posée sur la carte.</p></div>
+    </div>
+    <p class="caption"><b>Tuiles « dark nolabels » + chip de localisation flottante.</b> Le fond devient une
+    texture discrète, l'info utile (le lieu) est dans la chip — très épuré, très « carnet de voyage ».
+    Moins utile pour s'orienter précisément.</p>
+  </div>
+
+  <div class="opt">
+    <h2>C — Teinte voyage + badge</h2>
+    <div class="panel">
+      <div class="phead">
+        <span class="chip">🗓 30 nov. 2026</span><span class="chip">📍 Rennes</span>
+      </div>
+      <div class="photo"><img src="http://localhost:8080/thumbs/130a243f-32df-4325-b54a-c6520ab5620c-original.w800.webp" alt=""></div>
+      <div class="mapwrap tint-c" id="mapC">
+        <div class="scrim-c">
+          <div class="lbl">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+            Étape 7 — Rennes
+          </div>
+        </div>
+      </div>
+      <div class="pfoot"><h3>Rennes sous la pluie</h3><p>Tuiles désaturées teintées de la couleur du voyage, badge numéroté, libellé en voile bas.</p></div>
+    </div>
+    <p class="caption"><b>Tuiles sombres désaturées + teinte de la couleur du voyage, épingle-badge
+    « étape n°… ».</b> La carte devient un élément narratif du carnet (chaque voyage a sa teinte, les
+    étapes se numérotent). Le plus « signature », un peu plus de travail (filtre par voyage, badge
+    dynamique).</p>
+  </div>
+</div>
+<p class="note">Tuiles chargées depuis les serveurs Carto (internet requis pour cette page) — même fournisseur en
+prod, gratuit avec attribution. Les photos viennent de la stack locale.</p>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+'use strict';
+const RENNES = [48.1034, -1.63037];
+const TILE_DARK = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+const TILE_NOLBL = 'https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png';
+const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+
+function makeMap(id, tiles, pinClass, pinInner, zoom) {
+  const map = L.map(id, {
+    zoomControl: true, attributionControl: true,
+    zoomSnap: 0.5, center: RENNES, zoom: zoom, dragging: true,
+  });
+  L.tileLayer(tiles, { attribution: ATTR, subdomains: 'abcd', maxZoom: 20 }).addTo(map);
+  if (pinClass) {
+    L.marker(RENNES, {
+      icon: L.divIcon({ className: '', html: `<div class="${pinClass}">${pinInner || ''}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] }),
+    }).addTo(map);
+  }
+  return map;
+}
+
+makeMap('mapA', TILE_DARK, 'pin-a', '', 14);
+makeMap('mapB', TILE_NOLBL, 'pin-b', '', 14);
+makeMap('mapC', TILE_DARK, 'pin-c', '<span>7</span>', 14);
+</script>
+</body>
+</html>
