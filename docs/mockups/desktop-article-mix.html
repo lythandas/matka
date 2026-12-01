@@ -106,17 +106,14 @@
     text-align: justify; hyphens: auto; text-shadow: 0 1px 10px rgba(0,0,0,.5); }
   .mnavhint { margin-top: 34px; font-size: 12px; color: #cbd5e1; text-align: center; }
 
-  /* ---- navigation article : zones latérales au survol + pilule de progression ---- */
-  .hotzone { position: absolute; top: 0; bottom: 0; width: 15%; z-index: 30; cursor: pointer; }
-  .hotzone.l { left: 0; } .hotzone.r { right: 0; }
-  .hotzone::after { content: '‹'; position: absolute; top: 50%; transform: translateY(-50%) translateX(6px);
+  /* navigation article : boutons latéraux visibles, clic sur le bouton uniquement */
+  .anav { position: absolute; top: 50%; transform: translateY(-50%); z-index: 30;
     width: 40px; height: 40px; border-radius: 50%; font-size: 20px; color: var(--fg);
     background: rgba(11,18,32,.72); border: 1px solid var(--border); backdrop-filter: blur(6px);
-    display: flex; align-items: center; justify-content: center;
-    opacity: 0; transition: opacity .25s ease, transform .25s ease; }
-  .hotzone.r::after { content: '›'; transform: translateY(-50%) translateX(-6px); right: 26px; }
-  .hotzone.l::after { left: 26px; }
-  .hotzone:hover::after { opacity: 1; transform: translateY(-50%) translateX(0); }
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    transition: background .18s, transform .18s; }
+  .anav.l { left: 20px; } .anav.r { right: 20px; }
+  .anav:hover { background: var(--accent); border-color: var(--accent); transform: translateY(-50%) scale(1.08); }
   .winclose { position: absolute; top: 14px; right: 16px; z-index: 40; font-size: 14px; color: var(--muted);
     border: 1px solid var(--border); background: rgba(11,18,32,.8); border-radius: 999px;
     padding: 5px 12px; cursor: pointer; }
@@ -131,7 +128,7 @@
   <b>Un seul fond flouté, fixe, identique du haut en bas.</b> On scrolle ↓ — la photo s'éloigne et
   <b>la carte puis le texte montent par-dessus le même flou</b>. <b>Photos&nbsp;:</b> chevrons blancs et segments
   sur une rangée de la largeur exacte de la photo — crossfade au changement (position de lecture conservée).
-  <b>Articles&nbsp;:</b> bords de l'écran au survol, clavier ← →. Tuiles MapTiler « darkmatter », fallback OSM assombri.
+  <b>Articles&nbsp;:</b> boutons latéraux visibles (clic sur le bouton uniquement), clavier ← →. Tuiles MapTiler « darkmatter », fallback OSM assombri.
 </p>
 
 <div class="win" id="winMix">
@@ -158,16 +155,17 @@
       <div class="flowInner" id="mixFlow"></div>
     </div>
   </div>
-  <div class="hotzone l" id="hzL" title="article précédent"></div>
-  <div class="hotzone r" id="hzR" title="article suivant"></div>
+  <button class="anav l" id="anavL" title="article précédent">‹</button>
+  <button class="anav r" id="anavR" title="article suivant">›</button>
   <button class="winclose">✕</button>
 </div>
 
 <p class="caption"><b>Photos&nbsp;:</b> la rangée chevrons + segments vit dans la grille du stage (rangée 2)
 — elle fait par construction la largeur exacte de la photo, chevrons aux extrémités, segments centrés&nbsp;;
 crossfade 380 ms, photo suivante préchargée, position de lecture conservée, tout masqué pour une photo
-unique. Plus aucun compteur (ni photo, ni article). <b>Articles&nbsp;:</b> bords de l'écran au survol
-(chevron flottant), clavier ← → ; la scène glisse puis laisse entrer la suivante par le côté opposé.</p>
+unique. Plus aucun compteur (ni photo, ni article). <b>Articles&nbsp;:</b> boutons latéraux visibles à
+mi-hauteur (clic sur le bouton uniquement — aucune zone de clic étendue), clavier ← → ; la scène glisse
+puis laisse entrer la suivante par le côté opposé.</p>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="maptiler-key.js"></script>
@@ -291,8 +289,8 @@ function navArticle(dir) {
     }));
   }, 260);
 }
-document.getElementById('hzL').addEventListener('click', () => navArticle(-1));
-document.getElementById('hzR').addEventListener('click', () => navArticle(1));
+document.getElementById('anavL').addEventListener('click', () => navArticle(-1));
+document.getElementById('anavR').addEventListener('click', () => navArticle(1));
 window.addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') navArticle(-1);
   if (e.key === 'ArrowRight') navArticle(1);
