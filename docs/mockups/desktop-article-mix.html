@@ -55,18 +55,17 @@
   .pcount { position: absolute; top: -14px; right: -14px; z-index: 6; font-size: 11px; color: #fff;
     background: rgba(0,0,0,.5); border-radius: 999px; padding: 3px 10px; }
 
-  /* chevrons fantômes : n'apparaissent qu'au survol de la photo */
-  .pchev { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 56px;
-    border: none; background: transparent; color: #fff; cursor: pointer; z-index: 6;
-    font-size: 30px; line-height: 1; display: flex; align-items: center; justify-content: center;
-    opacity: 0; pointer-events: none; transition: opacity .22s ease, transform .22s ease;
-    text-shadow: 0 2px 10px rgba(0,0,0,.8); }
-  .stage:hover .pchev { opacity: .85; pointer-events: auto; }
-  .pchev:hover { opacity: 1 !important; transform: translateY(-50%) scale(1.15); }
-  .pchev.l { left: -56px; } .pchev.r { right: -56px; }
+  /* rangée de navigation photo : chevrons blancs alignés sur les bords de l'image, au niveau des segments */
+  .stageWrap { position: relative; display: flex; flex-direction: column; align-items: center; }
+  .navrow { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 14px; }
+  .pchev { border: none; background: transparent; color: #fff; cursor: pointer;
+    width: 34px; height: 34px; font-size: 24px; border-radius: 50%; flex: none;
+    display: flex; align-items: center; justify-content: center;
+    text-shadow: 0 1px 8px rgba(0,0,0,.8); transition: background .18s, transform .18s; }
+  .pchev:hover { background: var(--accent); text-shadow: none; transform: scale(1.1); }
 
   /* barre de segments façon stories */
-  .segs { display: flex; gap: 5px; width: min(420px, 56%); margin-top: 16px; }
+  .segs { display: flex; gap: 5px; flex: 1; max-width: 420px; }
   .segs i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.32);
     cursor: pointer; transition: background .2s; }
   .segs i:hover { background: rgba(255,255,255,.6); }
@@ -140,10 +139,10 @@
 <h1>Desktop — immersif continu, nav moderne : photos au survol, articles aux bords</h1>
 <p class="sub">
   <b>Un seul fond flouté, fixe, identique du haut en bas.</b> On scrolle ↓ — la photo s'éloigne et
-  <b>la carte puis le texte montent par-dessus le même flou</b>. <b>Photos&nbsp;:</b> survolez la photo —
-  chevrons fantômes + barre de segments façon stories, crossfade au changement (position de lecture conservée).
-  <b>Articles&nbsp;:</b> survolez les bords gauche/droit de l'écran (zones chaudes), pilule « n / total » en bas,
-  ou clavier ← → — toute la scène glisse et se fond. Tuiles MapTiler « darkmatter », fallback OSM assombri.
+  <b>la carte puis le texte montent par-dessus le même flou</b>. <b>Photos&nbsp;:</b> chevrons blancs toujours
+  visibles au niveau de la barre de segments, alignés sur les bords de l'image — crossfade au changement
+  (position de lecture conservée). <b>Articles&nbsp;:</b> bords de l'écran au survol, pilule « n / total »,
+  clavier ← →. Tuiles MapTiler « darkmatter », fallback OSM assombri.
 </p>
 
 <div class="win" id="winMix">
@@ -153,12 +152,16 @@
   <div class="scroller" id="scroller">
     <div class="page" id="page">
       <div class="heroScreen">
-        <div class="stage" id="stage">
-          <span class="pcount" id="mixCount"></span>
-          <button class="pchev l" id="pchevL" title="photo précédente">‹</button>
-          <button class="pchev r" id="pchevR" title="photo suivante">›</button>
+        <div class="stageWrap">
+          <div class="stage" id="stage">
+            <span class="pcount" id="mixCount"></span>
+          </div>
+          <div class="navrow">
+            <button class="pchev" id="pchevL" title="photo précédente">‹</button>
+            <div class="segs" id="mixSegs"></div>
+            <button class="pchev" id="pchevR" title="photo suivante">›</button>
+          </div>
         </div>
-        <div class="segs" id="mixSegs"></div>
         <div class="capbar">
           <h2 id="mixTitle"></h2>
           <div class="meta" id="mixMeta"></div>
@@ -175,11 +178,10 @@
   <button class="winclose">✕</button>
 </div>
 
-<p class="caption"><b>Photos&nbsp;:</b> rien n'apparaît tant qu'on ne survole pas la photo — puis chevrons
-transparents (grandes zones cliquables) et segments fins, crossfade 380 ms + très léger zoom d'entrée,
-photo suivante préchargée. <b>Articles&nbsp;:</b> les bords de l'écran sont des zones chaudes (chevron flottant
-au survol seulement), pilule de progression cliquable en bas au centre, clavier ← → ; la scène entière
-glisse latéralement puis laisse entrer la suivante par le côté opposé.</p>
+<p class="caption"><b>Photos&nbsp;:</b> chevrons blancs toujours visibles, posés au niveau de la barre de
+segments et alignés sur les bords gauche/droit de l'image — crossfade 380 ms, photo suivante préchargée,
+position de lecture conservée. <b>Articles&nbsp;:</b> bords de l'écran au survol (chevron flottant), pilule
+« n / total » cliquable, clavier ← → ; la scène glisse puis laisse entrer la suivante par le côté opposé.</p>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="maptiler-key.js"></script>
