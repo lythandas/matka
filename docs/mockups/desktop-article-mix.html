@@ -265,6 +265,7 @@ function render(resetScroll = true) {
   document.getElementById('mixMeta').innerHTML =
     `<span>🗓 ${a.date}</span>${a.loc ? `<span>${pinSvg}${a.loc}</span>` : ''}<span>${a.idx}/${a.n}</span>`;
   document.getElementById('pillCount').textContent = `${a.idx} / ${a.n}`;
+  document.querySelector('.navrow').style.display = a.photos.length > 1 ? '' : 'none';
   document.getElementById('mixFlow').innerHTML = `
     <div class="mchips"><span class="chip">🗓 ${a.date}</span>${a.loc ? `<span class="chip">${pinSvg}${a.loc}</span>` : ''}</div>
     <h2>${a.title}</h2>
