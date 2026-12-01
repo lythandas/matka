@@ -49,6 +49,10 @@
   .stage { position: relative; max-width: 78%; max-height: 64%; }
   .stage img { max-width: 100%; max-height: 100%; object-fit: contain;
     box-shadow: 0 30px 80px rgba(0,0,0,.7); border-radius: 8px; }
+  .pchev { position: absolute; top: 50%; transform: translateY(-50%); width: 36px; height: 36px;
+    border-radius: 50%; background: rgba(5,7,15,.6); color: #fff; border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; font-size: 16px; z-index: 6; }
+  .pchev.l { left: -52px; } .pchev.r { right: -52px; }
   .pcount { position: absolute; top: -14px; right: -14px; font-size: 11px; color: #fff;
     background: rgba(0,0,0,.5); border-radius: 999px; padding: 3px 10px; }
   .dots { display: flex; gap: 6px; justify-content: center; margin-top: 14px; }
@@ -79,8 +83,8 @@
     box-shadow: 0 14px 34px rgba(0,0,0,.45); }
   .mapcard .map { height: 100%; }
   .mapcard .leaflet-container { background: #0d1526; }
-  /* tuiles OSM assombries (même fournisseur que l'app, aucune clé requise) */
-  .mapcard .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.86) contrast(.92); }
+  /* fallback sans clé MapTiler : tuiles OSM assombries par filtre CSS */
+  .osm-dark .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.86) contrast(.92); }
   .locchip { position: absolute; top: 12px; left: 12px; z-index: 500;
     background: rgba(5,7,15,.85); border: 1px solid var(--border); border-radius: 10px;
     padding: 6px 10px; font-size: 11.5px; color: var(--fg);
@@ -112,8 +116,9 @@
   <b>Un seul fond flouté, fixe, identique du haut en bas.</b> L'écran s'ouvre sur la photo en scène
   (titre + date en dessous, comme D3). On scrolle ↓ — la photo s'éloigne vers le haut et
   <b>la carte puis le texte montent par-dessus le même flou</b>, sans rupture visuelle, sans feuille
-  opaque. Flèches = photo suivante, en bout de carrousel = article suivant. Tuiles OSM assombries
-  (même fournisseur que l'app actuelle, aucune clé), photos de la stack locale.
+  opaque. <b>Flèches latérales = article précédent / suivant</b>, chevrons sur la photo = photos.
+  Tuiles MapTiler « darkmatter » (clé locale gitignorée), fallback OSM assombri sans clé,
+  photos de la stack locale.
 </p>
 
 <div class="win" id="winMix">
@@ -125,6 +130,8 @@
       <div class="stage">
         <img id="mixImg" alt="">
         <span class="pcount" id="mixCount"></span>
+        <button class="pchev l" id="pchevL" title="photo précédente">‹</button>
+        <button class="pchev r" id="pchevR" title="photo suivante">›</button>
       </div>
       <div class="dots" id="mixDots"></div>
       <div class="capbar">
@@ -146,6 +153,7 @@ La carte garde son cadre arrondi (objet plein) mais flotte sur le même fond. Le
 du flux pour rester visible pendant la lecture.</p>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="maptiler-key.js"></script>
 <script>
 'use strict';
 const BASE = 'http://localhost:8080';
@@ -173,15 +181,19 @@ const ARTICLES = [
   },
 ];
 
-const TILE_OSM = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+const TILE = window.MAPTILER_KEY
+  ? { url: `https://api.maptiler.com/maps/darkmatter/{z}/{x}/{y}.png?key=${window.MAPTILER_KEY}`,
+      attr: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://www.maptiler.com/copyright">MapTiler</a>', filter: false }
+  : { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      attr: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', filter: true };
 function ensureMap(el) {
   if (!el || el._map) return el && el._map;
   const m = L.map(el, {
     center: [+el.dataset.lat, +el.dataset.lng], zoom: 14,
     zoomControl: true, attributionControl: true, dragging: true,
   });
-  L.tileLayer(TILE_OSM, { attribution: ATTR, maxZoom: 19 }).addTo(m);
+  L.tileLayer(TILE.url, { attribution: TILE.attr, maxZoom: 19 }).addTo(m);
+  if (TILE.filter) el.classList.add('osm-dark');
   L.marker([+el.dataset.lat, +el.dataset.lng], {
     icon: L.divIcon({ className: '', html: '<div class="pin-a"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }),
   }).addTo(m);
@@ -190,10 +202,10 @@ function ensureMap(el) {
 }
 
 let mi = 0, mp = 0;
-function render() {
+function render(resetScroll = true) {
   const a = ARTICLES[mi];
   mp = Math.min(mp, a.photos.length - 1);
-  document.getElementById('scroller').scrollTop = 0;
+  if (resetScroll) document.getElementById('scroller').scrollTop = 0;
   document.getElementById('mixBg').style.backgroundImage = `url("${th(a.photos[mp])}")`;
   document.getElementById('mixImg').src = th(a.photos[mp]);
   document.getElementById('mixCount').textContent = `${mp + 1}/${a.photos.length}`;
@@ -210,17 +222,24 @@ function render() {
     <h2>${a.title}</h2>
     ${a.loc ? `<div class="mapcard"><div class="map" data-lat="${a.lat}" data-lng="${a.lng}"></div><div class="locchip">${pinSvg}${a.loc}</div></div>` : ''}
     <p class="mtext">${a.text}</p>
-    <div class="mnavhint">‹ → photo précédente · photo suivante ← · en bout de carrousel = article suivant</div>`;
+    <div class="mnavhint">‹ › flèches latérales = article précédent / suivant · chevrons sur la photo = photos</div>`;
   ensureMap(document.querySelector('#mixFlow .map'));
 }
 
+/* chevrons sur la photo : photos uniquement (wrap), la position de lecture est conservée */
+document.getElementById('pchevL').addEventListener('click', () => {
+  mp = (mp - 1 + ARTICLES[mi].photos.length) % ARTICLES[mi].photos.length; render(false);
+});
+document.getElementById('pchevR').addEventListener('click', () => {
+  mp = (mp + 1) % ARTICLES[mi].photos.length; render(false);
+});
+
+/* flèches latérales : articles uniquement */
 document.querySelector('#winMix .navarrow.l').addEventListener('click', () => {
-  mp = (mp - 1 + ARTICLES[mi].photos.length) % ARTICLES[mi].photos.length; render();
+  mi = (mi - 1 + ARTICLES.length) % ARTICLES.length; mp = 0; render();
 });
 document.querySelector('#winMix .navarrow.r').addEventListener('click', () => {
-  if (mp === ARTICLES[mi].photos.length - 1) { mi = (mi + 1) % ARTICLES.length; mp = 0; }
-  else mp++;
-  render();
+  mi = (mi + 1) % ARTICLES.length; mp = 0; render();
 });
 
 render();

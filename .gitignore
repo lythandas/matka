@@ -45,3 +45,4 @@ backend/uploads/
 *.njsproj
 *.sln
 *.sw?
+docs/mockups/maptiler-key.js

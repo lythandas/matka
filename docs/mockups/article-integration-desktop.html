@@ -72,8 +72,8 @@
     overflow: hidden; border: 1px solid var(--border); flex: none; }
   .mapcard .leaflet-container { background: #0d1526; }
   .mapcard .map, .mapstrip .map { height: 100%; }
-  /* tuiles OSM assombries (fournisseur de l'app, aucune clé — Carto exige une clé côté navigateur) */
-  .mapcard .leaflet-tile-pane, .mapstrip .leaflet-tile-pane, .split .leaflet-tile-pane {
+  /* fallback sans clé MapTiler : tuiles OSM assombries (fournisseur de l'app, aucune clé — Carto exige une clé côté navigateur) */
+  .osm-dark .leaflet-tile-pane {
     filter: invert(1) hue-rotate(180deg) brightness(.86) contrast(.92); }
   .locchip {
     position: absolute; top: 10px; left: 10px; z-index: 500;
@@ -268,6 +268,7 @@
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="maptiler-key.js"></script>
 <script>
 'use strict';
 const BASE = 'http://localhost:8080';
@@ -296,15 +297,19 @@ const ARTICLES = [
 ];
 
 /* ---------- cartes Leaflet ---------- */
-const TILE_OSM = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+const TILE = window.MAPTILER_KEY
+  ? { url: `https://api.maptiler.com/maps/darkmatter/{z}/{x}/{y}.png?key=${window.MAPTILER_KEY}`,
+      attr: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://www.maptiler.com/copyright">MapTiler</a>', filter: false }
+  : { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      attr: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', filter: true };
 function ensureMap(el) {
   if (!el || el._map || !el.dataset.lat) return el && el._map;
   const m = L.map(el, {
     center: [+el.dataset.lat, +el.dataset.lng], zoom: +el.dataset.zoom || 14,
     zoomControl: true, attributionControl: true, dragging: true,
   });
-  L.tileLayer(TILE_OSM, { attribution: ATTR, maxZoom: 19 }).addTo(m);
+  L.tileLayer(TILE.url, { attribution: TILE.attr, maxZoom: 19 }).addTo(m);
+  if (TILE.filter) el.classList.add('osm-dark');
   L.marker([+el.dataset.lat, +el.dataset.lng], {
     icon: L.divIcon({ className: '', html: '<div class="pin-a"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }),
   }).addTo(m);
