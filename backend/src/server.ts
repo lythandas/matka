@@ -21,7 +21,10 @@ const fastify = Fastify({
   logger: {
     level: process.env.NODE_ENV === 'production' ? 'info' : 'debug',
   },
-  bodyLimit: 12 * 1024 * 1024,
+  // 14 MB: media uploads are sent as base64 JSON (~+33% over the raw file),
+  // and the per-file cap is 10 MB — 12 MB rejected valid uploads at the
+  // content-type parser before the route could answer properly.
+  bodyLimit: 14 * 1024 * 1024,
 });
 
 // Register rate limiting — scoped to the API only. Static media delivery

@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
-import { Image, MapPin, Loader2, Trash2, Upload, XCircle, Video, LocateFixed, Search, ChevronLeft, ChevronRight, Save, Send } from 'lucide-react';
+import { Image, MapPin, Loader2, Trash2, Upload, XCircle, Video, LocateFixed, Search, ChevronLeft, ChevronRight, Save, Send, X, Plus } from 'lucide-react';
 import { showError, showSuccess } from '@/utils/toast';
 import MapComponent from './MapComponent';
 import { API_BASE_URL } from '@/config/api';
@@ -283,11 +283,213 @@ const EditPostDialog: React.FC<EditPostDialogProps> = ({ isOpen, onClose, post, 
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
+      {/* Mobile: fullscreen composer mirroring CreatePostFormContent (top
+          bar close/save/publish, 4-col media grid, thumb action bar); the
+          built-in close X is hidden below md: it overlapped the publish
+          button. md: (768px) matches useIsMobile. Desktop is unchanged. */}
       <DialogContent
-        className="sm:max-w-[500px] max-h-[90vh] flex flex-col"
+        className="h-[100dvh] max-h-none w-full max-w-none translate-x-[-50%] translate-y-[-50%] flex flex-col rounded-none border-0 p-0 gap-0 overflow-hidden md:max-w-[500px] md:h-auto md:max-h-[90vh] md:rounded-lg md:border md:p-6 md:gap-4 [&>button]:hidden md:[&>button]:flex"
         onMouseDown={(e) => e.stopPropagation()} // Stop event propagation here
         onClick={(e) => e.stopPropagation()} // Added this line for extra measure
       >
+        {isMobile ? (
+          <div className="flex h-full flex-col overflow-hidden">
+            <div className="flex flex-none items-center justify-between gap-2 px-2 pt-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={onClose}
+                aria-label={t('manageJourneyDialog.close')}
+                disabled={isSaving || isUploadingMedia}
+              >
+                <X className="h-5 w-5" />
+              </Button>
+              <div className="flex items-center gap-2">
+                {isDraft && canPublishPostUI && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-muted-foreground"
+                    onClick={() => handleSave(false)}
+                    disabled={isSaving || isUploadingMedia || !canEditPostUI || (!message.trim() && currentMediaItems.length === 0 && !coordinates)}
+                  >
+                    {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : t('common.saveChanges')}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground"
+                  onClick={() => handleSave(!!(isDraft && canPublishPostUI))}
+                  disabled={isSaving || isUploadingMedia || !canEditPostUI || (!message.trim() && currentMediaItems.length === 0 && !coordinates)}
+                >
+                  {isSaving ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    isDraft && canPublishPostUI ? t('editPostDialog.publishPost') : t('common.saveChanges')
+                  )}
+                </Button>
+              </div>
+            </div>
+
+            <div className="min-h-0 flex-grow overflow-y-auto">
+              <Input
+                id="title"
+                placeholder={t('editPostDialog.titlePlaceholder')}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="border-0 bg-transparent px-4 text-lg font-bold focus-visible:ring-0 focus-visible:ring-offset-0"
+                disabled={isSaving || isUploadingMedia || !canEditPostUI}
+              />
+              <div className="flex flex-wrap gap-2 px-4 pb-2 pt-1">
+                <PostDatePicker
+                  selectedDate={postDate}
+                  onDateSelect={setPostDate}
+                  disabled={isSaving || isUploadingMedia || !canEditPostUI}
+                  className="h-8 w-auto rounded-full px-3 py-1 text-xs font-semibold"
+                />
+              </div>
+
+              {currentMediaItems.length > 0 && (
+                <div className="grid grid-cols-4 gap-1 px-4 pb-2">
+                  {currentMediaItems.map((mediaItem, index) => (
+                    <div key={index} className="relative aspect-square overflow-hidden rounded-md bg-muted">
+                      {mediaItem.type === 'image' ? (
+                        <img
+                          src={mediaItem.urls.medium || '/placeholder.svg'}
+                          alt={t('common.postImageAlt', { index: index + 1 })}
+                          className="h-full w-full object-cover"
+                          onError={(e) => {
+                            e.currentTarget.src = '/placeholder.svg';
+                            e.currentTarget.onerror = null;
+                          }}
+                        />
+                      ) : (
+                        <video src={mediaItem.url} muted className="h-full w-full object-cover" />
+                      )}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleRemoveMedia(index)}
+                        className="absolute right-1 top-1 h-6 w-6 rounded-full bg-background/70 p-0"
+                        aria-label={t('common.remove')}
+                        disabled={isSaving || isUploadingMedia || !canEditPostUI}
+                      >
+                        <X className="h-3.5 w-3.5 text-destructive" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {isUploadingMedia && (
+                <p className="px-4 pb-2 text-center text-sm text-primary">{t('common.uploading')}</p>
+              )}
+
+              <Textarea
+                id="message"
+                placeholder={t('editPostDialog.messagePlaceholder')}
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                rows={6}
+                className="w-full resize-none border-0 bg-transparent px-4 text-[15px] focus-visible:ring-0 focus-visible:ring-offset-0"
+                disabled={isSaving || isUploadingMedia || !canEditPostUI}
+              />
+
+              {locationSelectionMode === 'search' && !coordinates && (
+                <div className="px-4 pb-2">
+                  <LocationSearch
+                    onSelectLocation={(coords: { lat: number; lng: number } | null) => setCoordinates(coords)}
+                    currentCoordinates={coordinates}
+                    disabled={isSaving || isUploadingMedia || !canEditPostUI}
+                  />
+                </div>
+              )}
+
+              {coordinates && (
+                <div className="px-4 pb-4 pt-2">
+                  <div className="relative overflow-hidden rounded-lg border">
+                    <MapComponent coordinates={coordinates} className="h-28" />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={handleClearLocation}
+                      className="absolute right-1 top-1 h-7 w-7 rounded-full bg-background/70 p-0"
+                      aria-label={t('editPostDialog.clearLocation')}
+                      disabled={isSaving || isUploadingMedia || !canEditPostUI}
+                    >
+                      <X className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Thumb-reachable action bar */}
+            <div className="flex flex-none justify-around border-t py-2">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isSaving || isUploadingMedia || !canEditPostUI}
+                className="flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold disabled:opacity-50"
+              >
+                <span className="flex h-11 w-11 items-center justify-center rounded-full border bg-muted/50">
+                  <Image className="h-5 w-5" />
+                </span>
+                {t('mobileComposer.photos')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLocationSelectionMode('current');
+                  setCoordinates(null);
+                  handleGetLocation();
+                }}
+                disabled={isSaving || isUploadingMedia || !canEditPostUI || (locationLoading && locationSelectionMode === 'current')}
+                className="flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold disabled:opacity-50"
+              >
+                <span className="flex h-11 w-11 items-center justify-center rounded-full border bg-muted/50">
+                  {locationLoading && locationSelectionMode === 'current' ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : (
+                    <LocateFixed className="h-5 w-5" />
+                  )}
+                </span>
+                {t('mobileComposer.myLocation')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLocationSelectionMode('search');
+                  setCoordinates(null);
+                  setLocationLoading(false);
+                }}
+                disabled={isSaving || isUploadingMedia || !canEditPostUI}
+                className="flex flex-col items-center gap-1 px-3 py-1 text-[11px] font-semibold disabled:opacity-50"
+              >
+                <span className="flex h-11 w-11 items-center justify-center rounded-full border bg-muted/50">
+                  <Search className="h-5 w-5" />
+                </span>
+                {t('mobileComposer.searchLocation')}
+              </button>
+            </div>
+
+            <Input
+              id="media-upload-mobile"
+              type="file"
+              accept={SUPPORTED_MEDIA_TYPES}
+              onChange={handleMediaFileChange}
+              ref={fileInputRef}
+              className="hidden"
+              multiple
+              disabled={isSaving || isUploadingMedia || !canEditPostUI}
+            />
+          </div>
+        ) : (
+          <>
         <DialogHeader>
           <DialogTitle>{isDraft ? t('editPostDialog.editDraft') : t('editPostDialog.editPost')}</DialogTitle>
           <DialogDescription>
@@ -523,6 +725,8 @@ const EditPostDialog: React.FC<EditPostDialogProps> = ({ isOpen, onClose, post, 
             )}
           </Button>
         </DialogFooter>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

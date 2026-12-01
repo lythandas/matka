@@ -300,6 +300,30 @@ for both).
 - i18n: `manageJourneyDialog.permPublish/permModify/permDelete/
   dangerZone/dangerZoneHint`, 4 locales.
 
-Known follow-up: the `grid-cols-4` label pattern survives in other
-dialogs (EditPostDialog…) — only ManageJourneyDialog was made
-responsive.
+Known follow-up resolved in v1.9.0: EditPostDialog now has the same
+mobile composer (fullscreen below md:, top bar ✕ / Enregistrer /
+Publier (draft + can-publish), 4-col media grid, thumb action bar, own
+`media-upload-mobile` input). The built-in shadcn close X (absolute
+right-4 top-4) is hidden below md: on CreatePostDialog, EditPostDialog
+and ManageAccountDialog — it overlapped the top-bar publish/save button.
+
+## v1.9.0 — mobile fixes + admin site / account pages
+
+- **HEIC upload failure (prod, iPhone)**: `SUPPORTED_IMAGE_TYPES` no
+  longer lists `image/heic,image/heif` — iOS Safari delivers the original
+  HEIC when the accept attribute names it, and the backend (magic-byte
+  sniffing + ALLOWED_FILE_EXTENSIONS) rejects HEIC → every library photo
+  failed with "Unsupported or unrecognized file type". Without heic in
+  accept, iOS transcodes to JPEG automatically. HEIC support is NOT
+  planned server-side (sharp can't decode it either).
+- **bodyLimit**: fastify raised 12 MB → 14 MB — media uploads are base64
+  JSON (~+33% over the raw 10 MB cap), valid uploads died as 413 at the
+  content-type parser. Verified live: 13 MB body parses, 15 MB → 413.
+- **AdminPage mobile**: users and journeys render as card lists below
+  md: (avatar, name/@username, date + admin chip or owner+globe, action
+  icon buttons) instead of the horizontal-scroll tables; tables
+  `hidden md:block`.
+- **ManageAccountDialog mobile**: same fullscreen settings-page pattern
+  as ManageJourneyDialog — appbar (✕ + title + Enregistrer), stacked
+  label/field rows, built-in X hidden below md:, desktop footer
+  `hidden md:flex`. ImageCropper untouched.

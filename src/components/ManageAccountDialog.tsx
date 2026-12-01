@@ -12,7 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, XCircle } from 'lucide-react';
+import { Loader2, X, XCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { showError, showSuccess } from '@/utils/toast';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -20,6 +20,7 @@ import { getAvatarInitials } from '@/lib/utils';
 import { API_BASE_URL } from '@/config/api';
 import { MAX_PROFILE_IMAGE_SIZE_BYTES, SUPPORTED_IMAGE_TYPES } from '@/config/constants';
 import { User } from '@/types';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { ThreeButtonThemeToggle } from '@/components/ThreeButtonThemeToggle';
 import { COLOR_SCHEMES, type ColorScheme } from '@/contexts/ColorSchemeContext';
 import {
@@ -55,6 +56,7 @@ interface ManageAccountDialogProps {
 const ManageAccountDialog: React.FC<ManageAccountDialogProps> = ({ isOpen, onClose, currentUser }) => {
   const { t } = useTranslation();
   const { token, updateUser } = useAuth();
+  const isMobile = useIsMobile();
   const [name, setName] = useState<string>(currentUser.name || '');
   const [surname, setSurname] = useState<string>(currentUser.surname || '');
   const [profileImageUrl, setProfileImageUrl] = useState<string | undefined>(currentUser.profile_image_url);
@@ -264,13 +266,39 @@ const ManageAccountDialog: React.FC<ManageAccountDialogProps> = ({ isOpen, onClo
   return (
     <React.Fragment>
       <Dialog open={isOpen} onOpenChange={onClose}>
-        <DialogContent className="sm:max-w-[500px] max-h-[90vh] flex flex-col">
-          <DialogHeader>
-            <DialogTitle>{t('manageAccountDialog.manageYourAccount')}</DialogTitle>
-            <DialogDescription>
-              {t('manageAccountDialog.updatePersonalInfo')}
-            </DialogDescription>
-          </DialogHeader>
+        {/* Mobile: fullscreen settings page, same pattern as
+            ManageJourneyDialog (md: matches useIsMobile; built-in close X
+            hidden below md: it overlaps the save button in the appbar). */}
+        <DialogContent className="h-[100dvh] max-h-none w-full max-w-none translate-x-[-50%] translate-y-[-50%] flex flex-col rounded-none border-0 p-0 gap-0 overflow-hidden md:max-w-[500px] md:h-auto md:max-h-[90vh] md:rounded-lg md:border md:p-6 md:gap-4 [&>button]:hidden md:[&>button]:flex">
+          {isMobile ? (
+            <div className="flex flex-none items-center justify-between gap-2 border-b px-3 py-2">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={onClose}
+                aria-label={t('manageJourneyDialog.close')}
+                disabled={isSaving || isUploadingImage}
+              >
+                <X className="h-5 w-5" />
+              </Button>
+              <h2 className="truncate text-base font-bold">{t('manageAccountDialog.manageYourAccount')}</h2>
+              <Button
+                size="sm"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground"
+                onClick={handleSave}
+                disabled={isSaving || isUploadingImage}
+              >
+                {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : t('common.saveChanges')}
+              </Button>
+            </div>
+          ) : (
+            <DialogHeader>
+              <DialogTitle>{t('manageAccountDialog.manageYourAccount')}</DialogTitle>
+              <DialogDescription>
+                {t('manageAccountDialog.updatePersonalInfo')}
+              </DialogDescription>
+            </DialogHeader>
+          )}
           <div className="flex-grow overflow-y-auto p-4 space-y-4">
             <div className="flex flex-col items-center gap-4">
               <Avatar className="h-24 w-24">
@@ -326,49 +354,49 @@ const ManageAccountDialog: React.FC<ManageAccountDialogProps> = ({ isOpen, onClo
               )}
             </div>
 
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="username" className="text-right">
+            <div className="flex flex-col gap-1.5 md:grid md:grid-cols-4 md:items-center md:gap-4">
+              <Label htmlFor="username" className="md:text-right">
                 {t('common.username')}
               </Label>
               <Input
                 id="username"
                 value={currentUser.username}
-                className="col-span-3"
+                className="md:col-span-3"
                 disabled
               />
             </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="name" className="text-right">
+            <div className="flex flex-col gap-1.5 md:grid md:grid-cols-4 md:items-center md:gap-4">
+              <Label htmlFor="name" className="md:text-right">
                 {t('common.name')}
               </Label>
               <Input
                 id="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="col-span-3"
+                className="md:col-span-3"
                 placeholder={t('manageAccountDialog.yourFirstName')}
                 disabled={isSaving || isUploadingImage}
               />
             </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="surname" className="text-right">
+            <div className="flex flex-col gap-1.5 md:grid md:grid-cols-4 md:items-center md:gap-4">
+              <Label htmlFor="surname" className="md:text-right">
                 {t('common.surname')}
               </Label>
               <Input
                 id="surname"
                 value={surname}
                 onChange={(e) => setSurname(e.target.value)}
-                className="col-span-3"
+                className="md:col-span-3"
                 placeholder={t('manageAccountDialog.yourLastName')}
                 disabled={isSaving || isUploadingImage}
               />
             </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="language" className="text-right">
+            <div className="flex flex-col gap-1.5 md:grid md:grid-cols-4 md:items-center md:gap-4">
+              <Label htmlFor="language" className="md:text-right">
                 {t('common.language')}
               </Label>
               <Select value={selectedLanguage} onValueChange={setSelectedLanguage} disabled={isSaving || isUploadingImage}>
-                <SelectTrigger id="language" className="col-span-3">
+                <SelectTrigger id="language" className="md:col-span-3">
                   <SelectValue placeholder={t('manageAccountDialog.selectLanguage')} />
                 </SelectTrigger>
                 <SelectContent>
@@ -379,18 +407,18 @@ const ManageAccountDialog: React.FC<ManageAccountDialogProps> = ({ isOpen, onClo
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label className="text-right">{t('common.theme')}</Label>
-              <div className="col-span-3">
+            <div className="flex flex-col gap-1.5 md:grid md:grid-cols-4 md:items-center md:gap-4">
+              <Label className="md:text-right">{t('common.theme')}</Label>
+              <div className="md:col-span-3">
                 <ThreeButtonThemeToggle className="w-full justify-start" />
               </div>
             </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="color-scheme" className="text-right">
+            <div className="flex flex-col gap-1.5 md:grid md:grid-cols-4 md:items-center md:gap-4">
+              <Label htmlFor="color-scheme" className="md:text-right">
                 {t('colorScheme.label')}
               </Label>
               <Select value={selectedColorScheme} onValueChange={handleColorSchemeChange} disabled={isSaving || isUploadingImage}>
-                <SelectTrigger id="color-scheme" className="col-span-3">
+                <SelectTrigger id="color-scheme" className="md:col-span-3">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -409,7 +437,7 @@ const ManageAccountDialog: React.FC<ManageAccountDialogProps> = ({ isOpen, onClo
               </Select>
             </div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="hidden md:flex">
             <Button variant="outline" onClick={onClose} disabled={isSaving || isUploadingImage} className="hover:ring-2 hover:ring-ring hover:bg-transparent hover:text-inherit">
               {t('common.cancel')}
             </Button>

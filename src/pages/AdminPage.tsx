@@ -232,7 +232,75 @@ const AdminPage: React.FC = () => {
               <p className="ml-2 text-muted-foreground">{t('adminPage.loadingUsers')}</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+              {/* Mobile: card list instead of the table (md: matches useIsMobile). */}
+              <div className="space-y-2 md:hidden">
+                {users.map((user) => (
+                  <div key={user.id} className="flex items-center justify-between gap-2 rounded-lg border p-3">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Avatar className="h-9 w-9 flex-none">
+                        {user.profile_image_url ? (
+                          <AvatarImage src={user.profile_image_url} alt={user.name || user.username} />
+                        ) : (
+                          <AvatarFallback className="bg-primary text-primary-foreground">
+                            {getAvatarInitials(user.name, user.username)}
+                          </AvatarFallback>
+                        )}
+                      </Avatar>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">{user.name || user.username}</p>
+                        {user.name && <p className="truncate text-xs text-muted-foreground">@{user.username}</p>}
+                        <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                          {format(new Date(user.created_at!), 'PPP', { locale: currentLocale })}
+                          {user.isAdmin && (
+                            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                              {t('adminPage.admin')}
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-none space-x-2">
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => openResetPasswordDialog(user)}
+                        disabled={isDeletingUser}
+                        className="hover:ring-2 hover:ring-ring hover:bg-transparent hover:text-inherit"
+                      >
+                        <KeyRound className="h-4 w-4" />
+                        <span className="sr-only">{t('adminPage.resetPassword')}</span>
+                      </Button>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            variant="destructive"
+                            size="icon"
+                            disabled={user.id === currentUser?.id || isDeletingUser}
+                            className="hover:ring-2 hover:ring-ring"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                            <span className="sr-only">{t('adminPage.deleteUser')}</span>
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>{t('adminPage.areYouSure')}</AlertDialogTitle>
+                            <AlertDialogDescription dangerouslySetInnerHTML={{ __html: t('adminPage.deleteUserDescription', { username: user.username }) }} />
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => handleDeleteUser(user.id, user.username)}>
+                              {t('adminPage.continue')}
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="hidden overflow-x-auto md:block">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -307,7 +375,8 @@ const AdminPage: React.FC = () => {
                   ))}
                 </TableBody>
               </Table>
-            </div>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
@@ -324,7 +393,71 @@ const AdminPage: React.FC = () => {
               <p className="ml-2 text-muted-foreground">{t('adminPage.loadingJourneys')}</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+              {/* Mobile: card list instead of the table. */}
+              <div className="space-y-2 md:hidden">
+                {journeys.map((journey) => (
+                  <div key={journey.id} className="flex items-center justify-between gap-2 rounded-lg border p-3">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Avatar className="h-9 w-9 flex-none">
+                        {journey.owner_profile_image_url ? (
+                          <AvatarImage src={journey.owner_profile_image_url} alt={journey.owner_name || journey.owner_username} />
+                        ) : (
+                          <AvatarFallback className="bg-muted text-muted-foreground">
+                            {getAvatarInitials(journey.owner_name, journey.owner_username)}
+                          </AvatarFallback>
+                        )}
+                      </Avatar>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">{journey.name}</p>
+                        <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
+                          {journey.is_public ? <Globe className="h-3 w-3 text-primary" /> : <Globe className="h-3 w-3 text-muted-foreground/60" />}
+                          {journey.owner_name || journey.owner_username}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">{format(new Date(journey.created_at), 'PPP', { locale: currentLocale })}</p>
+                      </div>
+                    </div>
+                    <div className="flex flex-none space-x-2">
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => openManageJourneyDialog(journey)}
+                        disabled={isDeletingJourney}
+                        className="hover:ring-2 hover:ring-ring hover:bg-transparent hover:text-inherit"
+                      >
+                        <Wrench className="h-4 w-4" />
+                        <span className="sr-only">{t('adminPage.manageJourney')}</span>
+                      </Button>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            variant="destructive"
+                            size="icon"
+                            disabled={isDeletingJourney}
+                            className="hover:ring-2 hover:ring-ring"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                            <span className="sr-only">{t('adminPage.deleteJourney')}</span>
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>{t('adminPage.areYouSure')}</AlertDialogTitle>
+                            <AlertDialogDescription dangerouslySetInnerHTML={{ __html: t('adminPage.deleteJourneyDescription', { journeyName: journey.name }) }} />
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => handleDeleteJourney(journey.id, journey.name)}>
+                              {t('adminPage.continue')}
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="hidden overflow-x-auto md:block">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -400,7 +533,8 @@ const AdminPage: React.FC = () => {
                   ))}
                 </TableBody>
               </Table>
-            </div>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
