@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matka — refonte de la vue article mobile : propositions</title>
+<style>
+  :root {
+    --bg: #05070f;          /* app dark : hsl(222 84% 4.9%) */
+    --bg2: #0b1220;
+    --card: #0b1220;
+    --fg: #f1f5f9;
+    --muted: #94a3b8;
+    --border: #1e293b;
+    --accent: #6366f1;
+    --accent-fg: #ffffff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #02030a; color: var(--fg);
+    padding: 32px 24px; display: flex; flex-direction: column; align-items: center;
+    gap: 20px;
+  }
+  h1 { font-size: 20px; }
+  .sub { color: var(--muted); font-size: 13px; max-width: 940px; line-height: 1.6; text-align: center; }
+  .sub b { color: var(--fg); }
+
+  /* Contrôle démo : ordre du fil (le fix « l'ordre suit le fil » s'applique aux 3 options) */
+  .orderctl {
+    display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--muted);
+    background: var(--bg2); border: 1px solid var(--border); border-radius: 999px; padding: 6px 8px 6px 14px;
+  }
+  .orderctl .seg { display: flex; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+  .orderctl .seg button {
+    font: inherit; color: var(--muted); background: none; border: none; padding: 4px 12px; cursor: pointer;
+  }
+  .orderctl .seg button.on { background: var(--accent); color: var(--accent-fg); }
+
+  .row { display: flex; gap: 40px; flex-wrap: wrap; justify-content: center; }
+  .opt { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .opt h2 { font-size: 15px; }
+  .opt .tag { font-size: 11px; color: var(--muted); }
+  .caption { font-size: 12.5px; color: var(--muted); max-width: 340px; line-height: 1.55; }
+  .caption b { color: var(--fg); }
+
+  .phone {
+    width: 340px; height: 720px; border-radius: 36px; border: 8px solid #1c1c1e;
+    overflow: hidden; position: relative; background: var(--bg);
+    box-shadow: 0 18px 40px rgba(0,0,0,.5); user-select: none;
+  }
+
+  /* ---------- commun articles ---------- */
+  .article { display: flex; flex-direction: column; height: 100%; }
+  .ahead { display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px; flex: none; }
+  .ahead .close {
+    font-size: 15px; color: var(--muted); padding: 4px 8px; margin-left: auto; cursor: pointer;
+    border: 1px solid var(--border); border-radius: 999px; line-height: 1;
+  }
+  .chip {
+    font-size: 11px; color: var(--muted); background: var(--bg2);
+    border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px;
+    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+  }
+  .chip svg { width: 11px; height: 11px; }
+  .hero { position: relative; flex: none; background: #000; overflow: hidden; }
+  .hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .dots { position: absolute; bottom: 10px; left: 0; right: 0; display: flex; gap: 5px; justify-content: center; }
+  .dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.45); }
+  .dots i.on { background: #fff; }
+  .pcount { position: absolute; top: 8px; right: 10px; font-size: 10px; color: rgba(255,255,255,.8);
+    background: rgba(0,0,0,.45); border-radius: 999px; padding: 2px 8px; }
+  .chev { position: absolute; top: 50%; transform: translateY(-50%); width: 30px; height: 30px;
+    border-radius: 50%; background: rgba(5,7,15,.55); color: #fff; border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; font-size: 14px; }
+  .chev.l { left: 8px; } .chev.r { right: 8px; }
+  .map {
+    position: relative; background:
+      repeating-linear-gradient(0deg, transparent 0 34px, rgba(148,163,184,.12) 34px 35px),
+      repeating-linear-gradient(90deg, transparent 0 34px, rgba(148,163,184,.12) 34px 35px),
+      linear-gradient(160deg, #0d1526, #0b1220);
+    display: flex; align-items: center; justify-content: center; color: var(--muted);
+  }
+  .map .pin { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; }
+  .map .pin .dot { width: 14px; height: 14px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+    background: var(--accent); box-shadow: 0 0 0 6px rgba(99,102,241,.25); }
+
+  .abody { flex: 1; overflow-y: auto; padding: 14px 16px 24px; overscroll-behavior: contain; touch-action: pan-y; }
+  .abody h3 { font-size: 19px; margin-bottom: 8px; }
+  .abody p { font-size: 13.5px; line-height: 1.65; color: #cbd5e1; white-space: pre-line; }
+
+  .zoom {
+    position: absolute; inset: 0; z-index: 40; background: #000; display: none;
+    align-items: center; justify-content: center; cursor: pointer;
+  }
+  .zoom img { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+  /* ================= OPTION A — lecteur horizontal ================= */
+  #phA { touch-action: pan-y; }
+  #phA .track {
+    display: flex; height: 100%; width: 100%;
+    transition: transform .3s cubic-bezier(.22,.9,.3,1);
+  }
+  #phA .track .article { flex: 0 0 100%; width: 100%; }
+  #phA .hero { height: 46%; touch-action: pan-y; }
+  #phA .carou { display: flex; height: 100%; transition: transform .25s cubic-bezier(.22,.9,.3,1); }
+  #phA .carou .slide { flex: 0 0 100%; position: relative; height: 100%; }
+  #phA .abody { touch-action: pan-y; }
+  #phA .afooter {
+    flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 16px 14px;
+    border-top: 1px solid var(--border); font-size: 11px; color: var(--muted);
+  }
+  #phA .afooter .pbar { flex: 1; height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; }
+  #phA .afooter .pbar i { display: block; height: 100%; background: var(--accent); width: 0; }
+  #phA .hint {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); z-index: 30;
+    background: rgba(5,7,15,.8); border: 1px solid var(--border); color: var(--muted);
+    font-size: 11px; border-radius: 999px; padding: 5px 12px; pointer-events: none; opacity: 0;
+    transition: opacity .2s;
+  }
+
+  /* ================= OPTION B — feed scroll-snap ================= */
+  #phB .feed {
+    height: 100%; overflow-y: auto; scroll-snap-type: y proximity; scrollbar-width: none;
+  }
+  #phB .feed::-webkit-scrollbar { display: none; }
+  #phB .snapart {
+    min-height: 100%; scroll-snap-align: start; display: flex; flex-direction: column;
+    border-bottom: 1px solid var(--border);
+  }
+  #phB .hero { height: 52%; }
+  #phB .hero .slide { position: absolute; inset: 0; }
+  #phB .snapbody { flex: 1; padding: 14px 16px 18px; }
+  #phB .snapbody h3 { font-size: 19px; margin-bottom: 8px; }
+  #phB .snapbody p { font-size: 13.5px; line-height: 1.65; color: #cbd5e1; white-space: pre-line;
+    max-height: 5.5em; overflow: hidden; transition: max-height .3s; }
+  #phB .snapbody.exp p { max-height: 60em; overflow: visible; }
+  #phB .more {
+    font-size: 12px; color: var(--accent); background: none; border: none; cursor: pointer;
+    padding: 6px 0 2px; display: inline-flex; align-items: center; gap: 4px;
+  }
+  #phB .snapfoot { display: flex; gap: 8px; padding: 0 16px 12px; font-size: 11px; color: var(--muted); }
+
+  /* ================= OPTION C — hero + carte flottante ================= */
+  #phC { background: #000; }
+  #phC .bgphoto { position: absolute; inset: -8%; background-size: cover; background-position: center;
+    filter: blur(22px) brightness(.45) saturate(1.1); transition: background-image .4s; }
+  #phC .fg { position: absolute; inset: 0; display: flex; flex-direction: column; }
+  #phC .ctop { flex: none; display: flex; gap: 8px; padding: 14px 16px 10px; }
+  #phC .ctop .close { margin-left: auto; }
+  #phC .photocard {
+    flex: none; height: 44%; margin: 0 18px; border-radius: 20px; overflow: hidden; position: relative;
+    box-shadow: 0 12px 32px rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.08);
+  }
+  #phC .photocard img { width: 100%; height: 100%; object-fit: cover; }
+  #phC .sheet {
+    flex: 1; margin-top: -18px; position: relative; background: var(--card);
+    border-radius: 24px 24px 0 0; border-top: 1px solid var(--border);
+    display: flex; flex-direction: column; touch-action: none;
+  }
+  #phC .handle { flex: none; padding: 10px 0 4px; display: flex; justify-content: center; }
+  #phC .handle i { width: 44px; height: 4px; border-radius: 2px; background: #334155; transition: background .2s; }
+  #phC .sheet.armed .handle i { background: var(--accent); }
+  #phC .peek {
+    position: absolute; top: 34px; left: 0; right: 0; text-align: center; font-size: 11px;
+    color: var(--muted); opacity: 0; transition: opacity .15s; pointer-events: none;
+  }
+  #phC .peek b { color: var(--fg); font-weight: 600; }
+  #phC .sheetbody { flex: 1; overflow-y: auto; padding: 6px 20px 24px; touch-action: pan-y; }
+  #phC .sheetbody h3 { font-size: 19px; margin-bottom: 8px; }
+  #phC .sheetbody p { font-size: 13.5px; line-height: 1.65; color: #cbd5e1; white-space: pre-line; }
+</style>
+</head>
+<body>
+<h1>Vue article mobile — 3 propositions de refonte</h1>
+<p class="sub">
+  <b>Problèmes diagnostiqués&nbsp;:</b> ① le swipe article dans le texte fonctionne mal
+  (le scroll et la navigation se disputent le même axe vertical) · ② l'apparence générale ne satisfait pas.
+  <b>Commun aux 3 options&nbsp;:</b> l'ordre de navigation suivra l'ordre d'affichage du fil
+  (tri « récent → ancien » ou l'inverse) — testez avec le contrôle ci-dessous.
+  Photos réelles servies par la stack locale (vignettes w800).
+</p>
+<div class="orderctl">
+  Ordre du fil&nbsp;:
+  <span class="seg">
+    <button id="ordDesc" class="on">récent → ancien</button>
+    <button id="ordAsc">ancien → récent</button>
+  </span>
+</div>
+
+<div class="row">
+  <div class="opt">
+    <h2>A — Lecteur horizontal <span class="tag">(recommandé)</span></h2>
+    <div class="phone" id="phA"><div class="track"></div><div class="hint"></div><div class="zoom"></div></div>
+    <p class="caption"><b>Swipe gauche/droite = article suivant/précédent, sur tout l'écran, texte inclus.</b>
+    Le scroll du texte reste vertical et natif — plus aucun conflit de geste, plus d'anneau&nbsp;: les deux axes
+    font un seul travail chacun. Les photos se changent par pastilles/flèches&nbsp;; en bout de carrousel,
+    le même swipe passe à l'article suivant. Barre de progression en bas, entrée latérale de l'article suivant.
+    Photo en remplissage (léger recadrage) — à valider, l'app actuelle affiche en « contain » avec bandes.</p>
+  </div>
+
+  <div class="opt">
+    <h2>B — Défilement continu (scroll-snap)</h2>
+    <div class="phone" id="phB"><div class="feed"></div><div class="zoom"></div></div>
+    <p class="caption"><b>Le scroll vertical lui-même navigue&nbsp;: chaque article est une section plein écran.</b>
+    Zéro mécanisme custom — on « tombe » sur l'article suivant comme dans un feed TikTok, l'ordre du fil est suivi
+    par construction. Le texte long est clampé avec « lire la suite ». Moins « lecteur », plus « flux »&nbsp;:
+    on ne revient pas en arrière d'un cran, on scrolle.</p>
+  </div>
+
+  <div class="opt">
+    <h2>C — Hero + carte flottante</h2>
+    <div class="phone" id="phC"><div class="bgphoto"></div><div class="fg"></div><div class="zoom"></div></div>
+    <p class="caption"><b>Pari apparence&nbsp;:</b> la photo en fond flouté plein écran, la photo nette et le texte
+    dans une carte qui flotte dessus. La navigation verticale est conservée (tir sur la carte&nbsp;: poignée
+    colorée + aperçu du titre suivant, relâcher = naviguer) mais revue visuellement. Tap sur la photo = zoom.
+    Photo en remplissage (léger recadrage).</p>
+  </div>
+</div>
+
+<script>
+'use strict';
+const BASE = 'http://localhost:8080';
+const th = u => `${BASE}/thumbs/${u}-original.w800.webp`;
+
+const ARTICLES = [
+  {
+    date: '30 nov. 2026', loc: null, n: 12, idx: 4,
+    title: 'Rennes sous la pluie',
+    text: `Petite échapée à Rennes ce week-end, sous une pluie fine qui ne s'est jamais vraiment arrêtée — mais la ville a un charme fou avec les pavés luisants.\n\nOn a passé l'après-midi dans le quartier Sainte-Anne, entre les maisons à colombages et les crêperies. Le marché des Lices le dimanche matin vaut le détour à lui seul : fromages, huîtres, et cette odeur de galette de blé noir qui traverse toute la place.\n\nCinq photos retenues sur la cinquantaine prise — la lumière grise rendait tout un peu cinématographique. La dernière a été prise depuis le pont de la Motte juste avant que la pluie reprenne.`,
+    photos: ['d851be34-975b-413f-ae44-1bfe6cea662d', '0adb70ec-2c90-4dc0-a574-8ff969a35cf4', '130a243f-32df-4325-b54a-c6520ab5620c', '386df7b9-f56d-47bb-b24f-6f8a8fcc004a', '4d5614ab-1855-4dac-9360-e6ace3d62d84'],
+  },
+  {
+    date: '30 nov. 2026', loc: 'Rennes', n: 12, idx: 5,
+    title: 'Café et vieux quartiers',
+    text: `Deux photos seulement pour celui-ci — prises à une heure d'écart, même table, même café, la lumière avait complètement changé.\n\nArticle localisé : la carte prend la place de la photo quand il n'y en a pas.`,
+    photos: ['f1a4445e-98bb-4ab4-ab76-f26a2ca9f436', 'a86cd4a3-41a2-40c2-a765-f10c1aa38b5d'],
+  },
+  {
+    date: '27 nov. 2026', loc: 'Paris', n: 12, idx: 6,
+    title: 'Week-end à Paris',
+    text: `Direction Paris pour quelques jours. Premier arrêt inevitable : un café en terrasse (couette en l'air, monsieur le soleil ne coopère pas), puis une longue marche le long du canal Saint-Martin.\n\nUne seule photo pour cet article — la carte en dessous du texte.`,
+    photos: ['130a243f-32df-4325-b54a-c6520ab5620c'],
+  },
+];
+let order = 'desc'; // ordre du fil — la navigation suit
+const ordered = () => order === 'desc' ? ARTICLES : [...ARTICLES].reverse();
+
+const pinSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
+const mapHtml = a => `<div class="map"><div class="pin"><span class="dot"></span>${a.loc}</div></div>`;
+const chip = (icon, label) => `<span class="chip">${icon}${label}</span>`;
+const dateChip = a => chip('🗓', a.date);
+const locChip = a => a.loc ? chip(pinSvg, a.loc) : '';
+
+function heroSlides(a) {
+  return a.photos.map((u, i) => `
+    <div class="slide">
+      <img src="${th(u)}" alt="">
+      <span class="pcount">${i + 1}/${a.photos.length}</span>
+    </div>`).join('');
+}
+function dotsHtml(n) { return Array.from({length: n}, (_, i) => `<i class="${i===0?'on':''}"></i>`).join(''); }
+
+/* ============ OPTION A — lecteur horizontal ============ */
+let curA = 0;
+function renderA() {
+  const track = document.querySelector('#phA .track');
+  curA = 0;
+  track.style.transition = 'none';
+  track.style.transform = 'translateX(0)';
+  track.innerHTML = ordered().map(a => `
+    <div class="article">
+      <div class="ahead">${dateChip(a)}${locChip(a)}<span class="close">✕</span></div>
+      <div class="hero">
+        <div class="carou" style="transform:translateX(0)">${heroSlides(a)}</div>
+        <div class="dots">${dotsHtml(a.photos.length)}</div>
+        <button class="chev l">‹</button><button class="chev r">›</button>
+      </div>
+      <div class="abody"><h3>${a.title}</h3><p>${a.text}</p></div>
+      <div class="afooter"><span>${a.idx}/${a.n}</span><span class="pbar"><i style="width:${a.idx / a.n * 100}%"></i></span><span>${order === 'desc' ? '← plus ancien' : '← plus récent'}</span></div>
+    </div>`).join('');
+  track.querySelectorAll('.article').forEach((el, i) => {
+    el.dataset.i = i;
+    el._photo = 0;
+    el._carou = el.querySelector('.carou');
+    el._dots = el.querySelectorAll('.dots i');
+  });
+  track.style.transition = '';
+}
+function showHintA(msg) {
+  const h = document.querySelector('#phA .hint');
+  h.textContent = msg; h.style.opacity = 1;
+  clearTimeout(h._t); h._t = setTimeout(() => h.style.opacity = 0, 1400);
+}
+function setPhotoA(el, p) {
+  const a = ordered()[+el.dataset.i];
+  el._photo = Math.max(0, Math.min(a.photos.length - 1, p));
+  el._carou.style.transform = `translateX(${-el._photo * 100}%)`;
+  el._dots.forEach((d, j) => d.classList.toggle('on', j === el._photo));
+}
+(function initA() {
+  const phone = document.getElementById('phA');
+  const track = () => document.querySelector('#phA .track');
+  let drag = null;
+  const commit = () => {
+    track().style.transform = `translateX(${-curA * 100}%)`;
+  };
+  phone.addEventListener('click', e => {
+    const art = e.target.closest('.article');
+    if (!art) return;
+    if (e.target.closest('.chev.l')) setPhotoA(art, art._photo - 1);
+    else if (e.target.closest('.chev.r')) setPhotoA(art, art._photo + 1);
+    else if (e.target.closest('.close')) showHintA('fermeture (retour au fil)');
+    else if (e.target.closest('.hero')) openZoom('phA', ordered()[+art.dataset.i].photos[art._photo]);
+  });
+  phone.addEventListener('pointerdown', e => {
+    if (e.target.closest('button') || e.target.closest('.zoom')) return;
+    drag = { x: e.clientX, y: e.clientY, inHero: !!e.target.closest('.hero'), art: e.target.closest('.article'), moved: false };
+    track().style.transition = 'none';
+    if (drag.art) drag.art._carou.style.transition = 'none';
+    phone.setPointerCapture(e.pointerId);
+  });
+  phone.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (Math.abs(dx) < 6) return;
+    drag.moved = true;
+    if (drag.inHero && drag.art) {
+      // carrousel photo ; aux extrémités le geste se reporte sur l'article
+      const a = ordered()[+drag.art.dataset.i];
+      const atStart = drag.art._photo === 0 && dx > 0;
+      const atEnd = drag.art._photo === a.photos.length - 1 && dx < 0;
+      if (atEnd || atStart) {
+        track().style.transform = `translateX(calc(${-curA * 100}% + ${dx}px))`;
+        drag.art._carou.style.transform = `translateX(${-drag.art._photo * 100}%)`;
+        if (dx < -40) showHintA('fin du carrousel → article suivant');
+        if (dx > 40) showHintA('← article précédent');
+      } else {
+        drag.art._carou.style.transform = `translateX(calc(${-drag.art._photo * 100}% + ${dx}px))`;
+      }
+    } else {
+      track().style.transform = `translateX(calc(${-curA * 100}% + ${dx}px))`;
+    }
+  });
+  const release = e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    const TH = 55;
+    if (drag.inHero && drag.art) {
+      const a = ordered()[+drag.art.dataset.i];
+      const atStart = drag.art._photo === 0 && dx > 0;
+      const atEnd = drag.art._photo === a.photos.length - 1 && dx < 0;
+      if (atEnd || atStart) {
+        if (dx < -TH && curA < ordered().length - 1) curA++;
+        else if (dx > TH && curA > 0) curA--;
+      } else if (dx < -TH) setPhotoA(drag.art, drag.art._photo + 1);
+      else if (dx > TH) setPhotoA(drag.art, drag.art._photo - 1);
+      else setPhotoA(drag.art, drag.art._photo);
+    } else {
+      if (dx < -TH && curA < ordered().length - 1) curA++;
+      else if (dx > TH && curA > 0) curA--;
+    }
+    track().style.transition = '';
+    if (drag.art) drag.art._carou.style.transition = '';
+    commit();
+    drag = null;
+  };
+  phone.addEventListener('pointerup', release);
+  phone.addEventListener('pointercancel', release);
+})();
+
+/* ============ OPTION B — feed scroll-snap ============ */
+function renderB() {
+  const feed = document.querySelector('#phB .feed');
+  feed.innerHTML = ordered().map(a => `
+    <div class="snapart">
+      <div class="ahead">${dateChip(a)}${locChip(a)}<span class="close">✕</span></div>
+      <div class="hero">${heroSlides(a)}
+        <div class="dots">${dotsHtml(a.photos.length)}</div></div>
+      <div class="snapbody">
+        <h3>${a.title}</h3><p>${a.text}</p>
+        <button class="more">lire la suite ▾</button>
+      </div>
+      <div class="snapfoot"><span>scroll ↓ = article suivant</span><span style="margin-left:auto">${a.idx}/${a.n}</span></div>
+    </div>`).join('');
+  // une seule photo affichée par section (les autres par dots, clic = change)
+  feed.querySelectorAll('.snapart').forEach(art => {
+    const a = ordered()[+[...feed.children].indexOf(art)];
+    const slides = art.querySelectorAll('.slide');
+    slides.forEach((s, j) => { if (j) s.style.display = 'none'; });
+    const dots = art.querySelectorAll('.dots i');
+    dots.forEach((d, j) => d.addEventListener('click', () => {
+      slides.forEach((s, k) => s.style.display = k === j ? '' : 'none');
+      dots.forEach((x, k) => x.classList.toggle('on', k === j));
+    }));
+    const body = art.querySelector('.snapbody');
+    const more = art.querySelector('.more');
+    more.addEventListener('click', () => {
+      body.classList.toggle('exp');
+      more.textContent = body.classList.contains('exp') ? 'réduire ▴' : 'lire la suite ▾';
+    });
+    art.querySelector('.hero').addEventListener('click', e => {
+      if (!e.target.closest('.dots')) openZoom('phB', a.photos[[...dots].findIndex(d => d.classList.contains('on'))]);
+    });
+    art.querySelector('.close').addEventListener('click', () => feed.scrollTop = 0);
+  });
+}
+(function initB() {
+  const phone = document.getElementById('phB');
+  // drag souris = scroll (le tactile scrolle nativement)
+  let drag = null;
+  phone.addEventListener('pointerdown', e => {
+    if (e.target.closest('button') || e.target.closest('.zoom') || e.pointerType === 'touch') return;
+    drag = { y: e.clientY, top: document.querySelector('#phB .feed').scrollTop };
+    phone.setPointerCapture(e.pointerId);
+  });
+  phone.addEventListener('pointermove', e => {
+    if (!drag) return;
+    document.querySelector('#phB .feed').scrollTop = drag.top - (e.clientY - drag.y);
+  });
+  phone.addEventListener('pointerup', () => drag = null);
+  phone.addEventListener('pointercancel', () => drag = null);
+})();
+
+/* ============ OPTION C — hero + carte flottante ============ */
+let curC = 0;
+function renderC(reset) {
+  if (reset) curC = 0;
+  const fg = document.querySelector('#phC .fg');
+  const a = ordered()[curC] || ordered()[0];
+  document.querySelector('#phC .bgphoto').style.backgroundImage = `url("${th(a.photos[0])}")`;
+  fg.innerHTML = `
+    <div class="ctop">${dateChip(a)}${locChip(a)}<span class="close">✕</span></div>
+    <div class="photocard">
+      <img src="${th(a.photos[0])}" alt=""><div class="dots">${dotsHtml(a.photos.length)}</div>
+    </div>
+    <div class="sheet">
+      <div class="handle"><i></i></div>
+      <div class="peek"></div>
+      <div class="sheetbody"><h3>${a.title}</h3><p>${a.text}</p></div>
+    </div>`;
+  fg.querySelector('.photocard').addEventListener('click', () => openZoom('phC', a.photos[0]));
+  fg.querySelector('.close').addEventListener('click', () => {});
+  curC = Math.min(curC, ordered().length - 1);
+}
+(function initC() {
+  const phone = document.getElementById('phC');
+  let drag = null;
+  const sheet = () => document.querySelector('#phC .sheet');
+  const peek = () => document.querySelector('#phC .peek');
+  phone.addEventListener('pointerdown', e => {
+    if (e.target.closest('.zoom') || e.target.closest('.photocard')) return;
+    if (!e.target.closest('.sheet')) return;
+    // au tactile, le texte scrolle nativement — le drag de navigation ne
+    // prend la main que sur la poignée / marges (souris : partout)
+    if (e.pointerType === 'touch' && e.target.closest('.sheetbody')) return;
+    drag = { y: e.clientY, moved: false };
+    sheet().style.transition = 'none';
+    phone.setPointerCapture(e.pointerId);
+  });
+  phone.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dy = drag.y - e.clientY; // doigt vers le haut = positif = suivant
+    if (Math.abs(dy) < 6) return;
+    drag.moved = true;
+    const d = Math.max(-70, Math.min(70, -dy)); // la carte suit le doigt
+    sheet().style.transform = `translateY(${d}px)`;
+    sheet().classList.toggle('armed', Math.abs(d) > 45);
+    const nextTitle = (dy > 0 ? nextArticleC() : prevArticleC())?.title || '';
+    peek().innerHTML = (dy > 0 ? 'suivant · ' : 'précédent · ') + `<b>${nextTitle}</b>`;
+    peek().style.opacity = Math.min(1, Math.abs(d) / 45);
+  });
+  const release = e => {
+    if (!drag) return;
+    const dy = drag.y - e.clientY;
+    sheet().style.transition = 'transform .25s';
+    sheet().style.transform = 'translateY(0)';
+    sheet().classList.remove('armed');
+    peek().style.opacity = 0;
+    if (drag.moved && dy > 55) goC(1);
+    else if (drag.moved && dy < -55) goC(-1);
+    drag = null;
+  };
+  phone.addEventListener('pointerup', release);
+  phone.addEventListener('pointercancel', release);
+})();
+function nextArticleC() { return ordered()[curC + 1]; }
+function prevArticleC() { return ordered()[curC - 1]; }
+function goC(delta) {
+  const n = ordered().length;
+  curC = (curC + delta + n) % n;
+  renderC();
+}
+
+/* ============ zoom commun ============ */
+function openZoom(phoneId, photo) {
+  const z = document.querySelector('#' + phoneId + ' .zoom');
+  z.innerHTML = `<img src="${th(photo)}" alt="">`;
+  z.style.display = 'flex';
+  z.onclick = () => z.style.display = 'none';
+}
+
+/* ============ ordre du fil ============ */
+function renderAll() { renderA(); renderB(); renderC(true); }
+document.getElementById('ordDesc').addEventListener('click', () => {
+  order = 'desc';
+  document.getElementById('ordDesc').classList.add('on');
+  document.getElementById('ordAsc').classList.remove('on');
+  renderAll();
+});
+document.getElementById('ordAsc').addEventListener('click', () => {
+  order = 'asc';
+  document.getElementById('ordAsc').classList.add('on');
+  document.getElementById('ordDesc').classList.remove('on');
+  renderAll();
+});
+
+renderAll();
+</script>
+</body>
+</html>
