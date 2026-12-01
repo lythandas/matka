@@ -46,18 +46,16 @@
   /* ---- écran 1 : la photo en scène ---- */
   .heroScreen { height: 100%; position: relative; scroll-snap-align: start;
     display: flex; flex-direction: column; align-items: center; justify-content: center; }
-  .stage { position: relative; display: grid; max-width: 78%; max-height: 64%; }
+  .stage { position: relative; display: grid; max-width: 78%; max-height: 64%;
+    grid-template-columns: minmax(0, 1fr); }
   .stage img { grid-area: 1 / 1; max-width: 100%; max-height: 100%; object-fit: contain;
     box-shadow: 0 30px 80px rgba(0,0,0,.7); border-radius: 8px;
     transition: opacity .38s ease, transform .38s cubic-bezier(.2,.7,.3,1); }
   .stage img.enter { opacity: 0; transform: scale(1.035); }
   .stage img.in { opacity: 1; transform: scale(1); }
-  .pcount { position: absolute; top: -14px; right: -14px; z-index: 6; font-size: 11px; color: #fff;
-    background: rgba(0,0,0,.5); border-radius: 999px; padding: 3px 10px; }
 
-  /* rangée de navigation photo : chevrons blancs alignés sur les bords de l'image, au niveau des segments */
-  .stageWrap { position: relative; display: flex; flex-direction: column; align-items: center; }
-  .navrow { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 14px; }
+  /* rangée de navigation photo : dans la grille du stage (rangée 2) → même largeur que la photo */
+  .navrow { grid-area: 2 / 1; display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
   .pchev { border: none; background: transparent; color: #fff; cursor: pointer;
     width: 34px; height: 34px; font-size: 24px; border-radius: 50%; flex: none;
     display: flex; align-items: center; justify-content: center;
@@ -119,14 +117,6 @@
   .hotzone.r::after { content: '›'; transform: translateY(-50%) translateX(-6px); right: 26px; }
   .hotzone.l::after { left: 26px; }
   .hotzone:hover::after { opacity: 1; transform: translateY(-50%) translateX(0); }
-  .pill { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 30;
-    display: flex; align-items: center; gap: 4px; padding: 4px 8px;
-    background: rgba(11,18,32,.72); border: 1px solid var(--border); border-radius: 999px;
-    backdrop-filter: blur(6px); font-size: 12px; color: var(--muted); }
-  .pill button { border: none; background: transparent; color: var(--fg); cursor: pointer;
-    width: 24px; height: 24px; border-radius: 50%; font-size: 14px; display: flex;
-    align-items: center; justify-content: center; }
-  .pill button:hover { background: var(--accent); }
   .winclose { position: absolute; top: 14px; right: 16px; z-index: 40; font-size: 14px; color: var(--muted);
     border: 1px solid var(--border); background: rgba(11,18,32,.8); border-radius: 999px;
     padding: 5px 12px; cursor: pointer; }
@@ -139,10 +129,9 @@
 <h1>Desktop — immersif continu, nav moderne : photos au survol, articles aux bords</h1>
 <p class="sub">
   <b>Un seul fond flouté, fixe, identique du haut en bas.</b> On scrolle ↓ — la photo s'éloigne et
-  <b>la carte puis le texte montent par-dessus le même flou</b>. <b>Photos&nbsp;:</b> chevrons blancs toujours
-  visibles au niveau de la barre de segments, alignés sur les bords de l'image — crossfade au changement
-  (position de lecture conservée). <b>Articles&nbsp;:</b> bords de l'écran au survol, pilule « n / total »,
-  clavier ← →. Tuiles MapTiler « darkmatter », fallback OSM assombri.
+  <b>la carte puis le texte montent par-dessus le même flou</b>. <b>Photos&nbsp;:</b> chevrons blancs et segments
+  sur une rangée de la largeur exacte de la photo — crossfade au changement (position de lecture conservée).
+  <b>Articles&nbsp;:</b> bords de l'écran au survol, clavier ← →. Tuiles MapTiler « darkmatter », fallback OSM assombri.
 </p>
 
 <div class="win" id="winMix">
@@ -152,10 +141,7 @@
   <div class="scroller" id="scroller">
     <div class="page" id="page">
       <div class="heroScreen">
-        <div class="stageWrap">
-          <div class="stage" id="stage">
-            <span class="pcount" id="mixCount"></span>
-          </div>
+        <div class="stage" id="stage">
           <div class="navrow">
             <button class="pchev" id="pchevL" title="photo précédente">‹</button>
             <div class="segs" id="mixSegs"></div>
@@ -174,14 +160,14 @@
   </div>
   <div class="hotzone l" id="hzL" title="article précédent"></div>
   <div class="hotzone r" id="hzR" title="article suivant"></div>
-  <div class="pill"><button id="pillL">‹</button><span id="pillCount"></span><button id="pillR">›</button></div>
   <button class="winclose">✕</button>
 </div>
 
-<p class="caption"><b>Photos&nbsp;:</b> chevrons blancs toujours visibles, posés au niveau de la barre de
-segments et alignés sur les bords gauche/droit de l'image — crossfade 380 ms, photo suivante préchargée,
-position de lecture conservée. <b>Articles&nbsp;:</b> bords de l'écran au survol (chevron flottant), pilule
-« n / total » cliquable, clavier ← → ; la scène glisse puis laisse entrer la suivante par le côté opposé.</p>
+<p class="caption"><b>Photos&nbsp;:</b> la rangée chevrons + segments vit dans la grille du stage (rangée 2)
+— elle fait par construction la largeur exacte de la photo, chevrons aux extrémités, segments centrés&nbsp;;
+crossfade 380 ms, photo suivante préchargée, position de lecture conservée, tout masqué pour une photo
+unique. Plus aucun compteur (ni photo, ni article). <b>Articles&nbsp;:</b> bords de l'écran au survol
+(chevron flottant), clavier ← → ; la scène glisse puis laisse entrer la suivante par le côté opposé.</p>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="maptiler-key.js"></script>
@@ -246,7 +232,6 @@ function setPhoto(a, i) {
   setTimeout(() => { stage.querySelectorAll('img').forEach(el => { if (el !== img) el.remove(); }); }, 480);
   if (old && old.src === url) { img.remove(); return; } /* même photo : rien à animer */
   document.getElementById('mixBg').style.backgroundImage = `url("${url}")`;
-  document.getElementById('mixCount').textContent = `${i + 1}/${a.photos.length}`;
   document.getElementById('mixSegs').innerHTML =
     a.photos.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
   document.querySelectorAll('#mixSegs i').forEach((s, k) => s.addEventListener('click', () => {
@@ -264,7 +249,6 @@ function render(resetScroll = true) {
   document.getElementById('mixTitle').textContent = a.title;
   document.getElementById('mixMeta').innerHTML =
     `<span>🗓 ${a.date}</span>${a.loc ? `<span>${pinSvg}${a.loc}</span>` : ''}<span>${a.idx}/${a.n}</span>`;
-  document.getElementById('pillCount').textContent = `${a.idx} / ${a.n}`;
   document.querySelector('.navrow').style.display = a.photos.length > 1 ? '' : 'none';
   document.getElementById('mixFlow').innerHTML = `
     <div class="mchips"><span class="chip">🗓 ${a.date}</span>${a.loc ? `<span class="chip">${pinSvg}${a.loc}</span>` : ''}</div>
@@ -309,8 +293,6 @@ function navArticle(dir) {
 }
 document.getElementById('hzL').addEventListener('click', () => navArticle(-1));
 document.getElementById('hzR').addEventListener('click', () => navArticle(1));
-document.getElementById('pillL').addEventListener('click', () => navArticle(-1));
-document.getElementById('pillR').addEventListener('click', () => navArticle(1));
 window.addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') navArticle(-1);
   if (e.key === 'ArrowRight') navArticle(1);
