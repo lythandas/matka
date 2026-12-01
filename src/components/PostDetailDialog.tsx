@@ -518,7 +518,7 @@ const PostDetailDialog: React.FC<PostDetailDialogProps> = ({
             {p.coordinates && (
               <div
                 className={cn(
-                  "relative h-[240px] rounded-2xl overflow-hidden border border-border mb-5 shadow-xl",
+                  "relative mx-auto w-full max-w-[440px] aspect-square rounded-2xl overflow-hidden border border-border mb-5 shadow-xl",
                   ghost && "pointer-events-none",
                 )}
               >
@@ -527,8 +527,8 @@ const PostDetailDialog: React.FC<PostDetailDialogProps> = ({
                   zoom={13}
                   className="w-full h-full rounded-none"
                 />
-                <span className="absolute top-3 left-3 z-[400] pointer-events-none flex items-center gap-1.5 text-xs text-foreground bg-card/85 border border-border rounded-lg px-2.5 py-1.5 backdrop-blur-sm">
-                  <MapPin className="h-3 w-3 text-primary" />
+                <span className="absolute top-3 left-3 z-[400] pointer-events-none flex items-center gap-1.5 text-sm text-foreground bg-card/85 border border-border rounded-lg px-3 py-2 backdrop-blur-sm">
+                  <MapPin className="h-4 w-4 text-primary" />
                   {!ghost && placeName}
                 </span>
               </div>

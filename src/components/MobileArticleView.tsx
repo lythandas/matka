@@ -375,8 +375,10 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
 
     return (
       <>
-        {/* Header: author + date, location pin, ✕. No counters. */}
-        <div className="flex items-center gap-3 p-4 flex-none">
+        {/* Header: author + date, location pin. No counters. The ✕ is
+            anchored at the top-right corner of the view, outside this
+            scrollable column (rendered at the root level). */}
+        <div className="flex items-center gap-3 p-4 pr-14 flex-none">
           {p.author_profile_image_url ? (
             <Avatar className="h-10 w-10 flex-none">
               <AvatarImage src={p.author_profile_image_url} alt={authorDisplayName} />
@@ -398,16 +400,6 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
           </div>
           {p.coordinates && (
             <MapPin className="h-4 w-4 text-muted-foreground flex-none" />
-          )}
-          {!ghost && (
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={handleCloseFromButton}
-              className="flex-none"
-            >
-              <X className="h-5 w-5" />
-            </Button>
           )}
         </div>
 
@@ -618,6 +610,17 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
             {renderBody(slide.prevPost, true)}
           </div>
         )}
+
+        {/* Close ✕: anchored at the top-right corner of the view, above
+            the sliding layers, so it neither scrolls nor slides. */}
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={handleCloseFromButton}
+          className="absolute top-1.5 right-1.5 z-20"
+        >
+          <X className="h-5 w-5" />
+        </Button>
       </div>
 
       {/* Photo zoom layer: mounted only while zoomed, so the original
