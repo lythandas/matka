@@ -19,6 +19,7 @@
     "theme": "Theme",
     "hasLocation": "This post has a location",
     "backToJourneys": "Back to Journeys",
+    "close": "Close",
     "noUsersFound": "No users found.",
     "search": "Search",
     "users": "Users",
@@ -149,6 +150,7 @@
     "manageJourney": "Manage journey",
     "administration": "Administration",
     "toggleMenu": "Toggle menu",
+    "noJourneys": "No journeys",
     "selectJourney": "Select journey",
     "createNewJourney": "Create new journey",
     "navigation": "Navigation"
@@ -161,6 +163,9 @@
   },
   "manageAccountDialog": {
     "manageYourAccount": "Manage your account",
+    "profileSection": "Profile",
+    "infoSection": "Information",
+    "preferencesSection": "Preferences",
     "updatePersonalInfo": "Update your personal information and profile picture.",
     "yourFirstName": "Your first name",
     "yourLastName": "Your last name",

@@ -12,10 +12,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, X, XCircle } from 'lucide-react';
+import { Loader2, Save, X, XCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { showError, showSuccess } from '@/utils/toast';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAvatarInitials } from '@/lib/utils';
 import { API_BASE_URL } from '@/config/api';
 import { MAX_PROFILE_IMAGE_SIZE_BYTES, SUPPORTED_IMAGE_TYPES } from '@/config/constants';
@@ -118,9 +119,9 @@ const ManageAccountDialog: React.FC<ManageAccountDialogProps> = ({ isOpen, onClo
       setProfileImageUrl(data.mediaInfo.urls.medium || data.mediaInfo.urls.original);
       setLocalPreviewUrl(null);
       showSuccess(t('common.successProfileImageUpload'));
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error uploading image:', error);
-      showError(error.message || t('common.errorUploadingImage'));
+      showError((error as Error).message || t('common.errorUploadingImage'));
       setSelectedFile(null);
       setProfileImageUrl(currentUser.profile_image_url);
       setLocalPreviewUrl(null);
@@ -211,9 +212,9 @@ const ManageAccountDialog: React.FC<ManageAccountDialogProps> = ({ isOpen, onClo
       }
       const data = await response.json();
       updateUser(data.user, data.token);
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error updating color scheme:', error);
-      showError(error.message || 'Failed to update color scheme');
+      showError((error as Error).message || 'Failed to update color scheme');
       // Revert preview
       applyColorSchemeClass(currentUser.color_scheme || 'vanilla');
       setSelectedColorScheme(currentUser.color_scheme || 'vanilla');
@@ -253,15 +254,166 @@ const ManageAccountDialog: React.FC<ManageAccountDialogProps> = ({ isOpen, onClo
       i18n.changeLanguage(selectedLanguage);
       showSuccess(t('common.profileUpdatedSuccessfully'));
       onClose();
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error updating profile:', error);
-      showError(error.message || t('common.failedToUpdateProfile'));
+      showError((error as Error).message || t('common.failedToUpdateProfile'));
     } finally {
       setIsSaving(false);
     }
   };
 
   const currentImageSrc = localPreviewUrl || profileImageUrl;
+
+  // Field blocks, shared by both layouts: mobile composes them into cards
+  // (same design language as the admin dashboard), desktop keeps the
+  // original flat form.
+  const avatarBlock = (
+    <div className="flex flex-col items-center gap-4">
+      <Avatar className="h-24 w-24">
+        {currentImageSrc ? (
+          <AvatarImage src={currentImageSrc} alt={currentUser.name || currentUser.username} />
+        ) : (
+          <AvatarFallback className="bg-primary text-primary-foreground text-4xl">
+            {getAvatarInitials(currentUser.name, currentUser.username)}
+          </AvatarFallback>
+        )}
+      </Avatar>
+      <div className="flex items-center space-x-2">
+        <Input
+          id="profile-image-upload"
+          type="file"
+          accept={SUPPORTED_IMAGE_TYPES}
+          onChange={handleImageFileChange}
+          ref={fileInputRef}
+          className="hidden"
+          disabled={isSaving || isUploadingImage}
+        />
+        <Button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          variant="outline"
+          className="flex-1 justify-center text-muted-foreground hover:ring-2 hover:ring-ring ring-inset"
+          disabled={isSaving || isUploadingImage}
+        >
+          {isUploadingImage ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              {t('common.uploading')}
+            </>
+          ) : (
+            selectedFile ? selectedFile.name : (profileImageUrl ? t('manageAccountDialog.changeImage') : t('manageAccountDialog.uploadImage'))
+          )}
+        </Button>
+        {profileImageUrl && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={handleClearImage}
+            className="hover:ring-2 hover:ring-ring ring-inset"
+            disabled={isSaving || isUploadingImage}
+          >
+            <XCircle className="h-4 w-4 text-destructive" />
+          </Button>
+        )}
+      </div>
+      {isUploadingImage && (
+        <p className="text-sm text-center text-primary mt-1">{t('common.uploading')}</p>
+      )}
+    </div>
+  );
+
+  const infoRows = (
+    <>
+      <div className="flex flex-col gap-1.5 md:grid md:grid-cols-4 md:items-center md:gap-4">
+        <Label htmlFor="username" className="md:text-right">
+          {t('common.username')}
+        </Label>
+        <Input
+          id="username"
+          value={currentUser.username}
+          className="md:col-span-3"
+          disabled
+        />
+      </div>
+      <div className="flex flex-col gap-1.5 md:grid md:grid-cols-4 md:items-center md:gap-4">
+        <Label htmlFor="name" className="md:text-right">
+          {t('common.name')}
+        </Label>
+        <Input
+          id="name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="md:col-span-3"
+          placeholder={t('manageAccountDialog.yourFirstName')}
+          disabled={isSaving || isUploadingImage}
+        />
+      </div>
+      <div className="flex flex-col gap-1.5 md:grid md:grid-cols-4 md:items-center md:gap-4">
+        <Label htmlFor="surname" className="md:text-right">
+          {t('common.surname')}
+        </Label>
+        <Input
+          id="surname"
+          value={surname}
+          onChange={(e) => setSurname(e.target.value)}
+          className="md:col-span-3"
+          placeholder={t('manageAccountDialog.yourLastName')}
+          disabled={isSaving || isUploadingImage}
+        />
+      </div>
+    </>
+  );
+
+  const preferencesRows = (
+    <>
+      <div className="flex flex-col gap-1.5 md:grid md:grid-cols-4 md:items-center md:gap-4">
+        <Label htmlFor="language" className="md:text-right">
+          {t('common.language')}
+        </Label>
+        <Select value={selectedLanguage} onValueChange={setSelectedLanguage} disabled={isSaving || isUploadingImage}>
+          <SelectTrigger id="language" className="md:col-span-3">
+            <SelectValue placeholder={t('manageAccountDialog.selectLanguage')} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="en">{t('manageAccountDialog.english')}</SelectItem>
+            <SelectItem value="fr">{t('manageAccountDialog.french')}</SelectItem>
+            <SelectItem value="de">{t('manageAccountDialog.german')}</SelectItem>
+            <SelectItem value="es">{t('manageAccountDialog.spanish')}</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="flex flex-col gap-1.5 md:grid md:grid-cols-4 md:items-center md:gap-4">
+        <Label className="md:text-right">{t('common.theme')}</Label>
+        <div className="md:col-span-3">
+          <ThreeButtonThemeToggle className="w-full justify-start" />
+        </div>
+      </div>
+      <div className="flex flex-col gap-1.5 md:grid md:grid-cols-4 md:items-center md:gap-4">
+        <Label htmlFor="color-scheme" className="md:text-right">
+          {t('colorScheme.label')}
+        </Label>
+        <Select value={selectedColorScheme} onValueChange={handleColorSchemeChange} disabled={isSaving || isUploadingImage}>
+          <SelectTrigger id="color-scheme" className="md:col-span-3">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {COLOR_SCHEMES.map((scheme) => (
+              <SelectItem key={scheme} value={scheme}>
+                <span className="flex items-center gap-2">
+                  <span
+                    className="inline-block h-3 w-3 rounded-full border border-border"
+                    style={{ backgroundColor: SCHEME_SWATCH_COLORS[scheme] }}
+                  />
+                  {t(`colorScheme.${scheme}`)}
+                </span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    </>
+  );
 
   return (
     <React.Fragment>
@@ -283,12 +435,13 @@ const ManageAccountDialog: React.FC<ManageAccountDialogProps> = ({ isOpen, onClo
               </Button>
               <h2 className="truncate text-base font-bold">{t('manageAccountDialog.manageYourAccount')}</h2>
               <Button
-                size="sm"
-                className="bg-primary hover:bg-primary/90 text-primary-foreground"
+                size="icon"
                 onClick={handleSave}
                 disabled={isSaving || isUploadingImage}
+                aria-label={t('common.saveChanges')}
+                title={t('common.saveChanges')}
               >
-                {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : t('common.saveChanges')}
+                {isSaving ? <Loader2 className="h-5 w-5 animate-spin" /> : <Save className="h-5 w-5" />}
               </Button>
             </div>
           ) : (
@@ -300,142 +453,36 @@ const ManageAccountDialog: React.FC<ManageAccountDialogProps> = ({ isOpen, onClo
             </DialogHeader>
           )}
           <div className="flex-grow overflow-y-auto p-4 space-y-4">
-            <div className="flex flex-col items-center gap-4">
-              <Avatar className="h-24 w-24">
-                {currentImageSrc ? (
-                  <AvatarImage src={currentImageSrc} alt={currentUser.name || currentUser.username} />
-                ) : (
-                  <AvatarFallback className="bg-primary text-primary-foreground text-4xl">
-                    {getAvatarInitials(currentUser.name, currentUser.username)}
-                  </AvatarFallback>
-                )}
-              </Avatar>
-              <div className="flex items-center space-x-2">
-                <Input
-                  id="profile-image-upload"
-                  type="file"
-                  accept={SUPPORTED_IMAGE_TYPES}
-                  onChange={handleImageFileChange}
-                  ref={fileInputRef}
-                  className="hidden"
-                  disabled={isSaving || isUploadingImage}
-                />
-                <Button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  variant="outline"
-                  className="flex-1 justify-center text-muted-foreground hover:ring-2 hover:ring-ring ring-inset"
-                  disabled={isSaving || isUploadingImage}
-                >
-                  {isUploadingImage ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      {t('common.uploading')}
-                    </>
-                  ) : (
-                    selectedFile ? selectedFile.name : (profileImageUrl ? t('manageAccountDialog.changeImage') : t('manageAccountDialog.uploadImage'))
-                  )}
-                </Button>
-                {profileImageUrl && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={handleClearImage}
-                    className="hover:ring-2 hover:ring-ring ring-inset"
-                    disabled={isSaving || isUploadingImage}
-                  >
-                    <XCircle className="h-4 w-4 text-destructive" />
-                  </Button>
-                )}
+            {isMobile ? (
+              /* Mobile: card sections, same design language as the admin
+                  dashboard (Profil / Informations / Préférences). */
+              <>
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-xl">{t('manageAccountDialog.profileSection')}</CardTitle>
+                  </CardHeader>
+                  <CardContent>{avatarBlock}</CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-xl">{t('manageAccountDialog.infoSection')}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">{infoRows}</CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-xl">{t('manageAccountDialog.preferencesSection')}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">{preferencesRows}</CardContent>
+                </Card>
+              </>
+            ) : (
+              <div className="space-y-4">
+                {avatarBlock}
+                {infoRows}
+                {preferencesRows}
               </div>
-              {isUploadingImage && (
-                <p className="text-sm text-center text-primary mt-1">{t('common.uploading')}</p>
-              )}
-            </div>
-
-            <div className="flex flex-col gap-1.5 md:grid md:grid-cols-4 md:items-center md:gap-4">
-              <Label htmlFor="username" className="md:text-right">
-                {t('common.username')}
-              </Label>
-              <Input
-                id="username"
-                value={currentUser.username}
-                className="md:col-span-3"
-                disabled
-              />
-            </div>
-            <div className="flex flex-col gap-1.5 md:grid md:grid-cols-4 md:items-center md:gap-4">
-              <Label htmlFor="name" className="md:text-right">
-                {t('common.name')}
-              </Label>
-              <Input
-                id="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="md:col-span-3"
-                placeholder={t('manageAccountDialog.yourFirstName')}
-                disabled={isSaving || isUploadingImage}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5 md:grid md:grid-cols-4 md:items-center md:gap-4">
-              <Label htmlFor="surname" className="md:text-right">
-                {t('common.surname')}
-              </Label>
-              <Input
-                id="surname"
-                value={surname}
-                onChange={(e) => setSurname(e.target.value)}
-                className="md:col-span-3"
-                placeholder={t('manageAccountDialog.yourLastName')}
-                disabled={isSaving || isUploadingImage}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5 md:grid md:grid-cols-4 md:items-center md:gap-4">
-              <Label htmlFor="language" className="md:text-right">
-                {t('common.language')}
-              </Label>
-              <Select value={selectedLanguage} onValueChange={setSelectedLanguage} disabled={isSaving || isUploadingImage}>
-                <SelectTrigger id="language" className="md:col-span-3">
-                  <SelectValue placeholder={t('manageAccountDialog.selectLanguage')} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="en">{t('manageAccountDialog.english')}</SelectItem>
-                  <SelectItem value="fr">{t('manageAccountDialog.french')}</SelectItem>
-                  <SelectItem value="de">{t('manageAccountDialog.german')}</SelectItem>
-                  <SelectItem value="es">{t('manageAccountDialog.spanish')}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex flex-col gap-1.5 md:grid md:grid-cols-4 md:items-center md:gap-4">
-              <Label className="md:text-right">{t('common.theme')}</Label>
-              <div className="md:col-span-3">
-                <ThreeButtonThemeToggle className="w-full justify-start" />
-              </div>
-            </div>
-            <div className="flex flex-col gap-1.5 md:grid md:grid-cols-4 md:items-center md:gap-4">
-              <Label htmlFor="color-scheme" className="md:text-right">
-                {t('colorScheme.label')}
-              </Label>
-              <Select value={selectedColorScheme} onValueChange={handleColorSchemeChange} disabled={isSaving || isUploadingImage}>
-                <SelectTrigger id="color-scheme" className="md:col-span-3">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {COLOR_SCHEMES.map((scheme) => (
-                    <SelectItem key={scheme} value={scheme}>
-                      <span className="flex items-center gap-2">
-                        <span
-                          className="inline-block h-3 w-3 rounded-full border border-border"
-                          style={{ backgroundColor: SCHEME_SWATCH_COLORS[scheme] }}
-                        />
-                        {t(`colorScheme.${scheme}`)}
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            )}
           </div>
           <DialogFooter className="hidden md:flex">
             <Button variant="outline" onClick={onClose} disabled={isSaving || isUploadingImage} className="hover:ring-2 hover:ring-ring hover:bg-transparent hover:text-inherit">

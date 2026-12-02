@@ -743,3 +743,21 @@
 }
 /* Halo pastille pin (divIcon) — nothing of Leaflet's default icon styling. */
 .matka-pin { background: transparent; border: none; }
+
+/* Journey drawer (mobile): one single transform transition drives the
+   open slide, the finger-tracked close drag and the animated close — the
+   panel never carries a CSS animation, so nothing can restart mid-flight. */
+.journey-drawer-panel {
+  transition: transform 280ms ease-out;
+}
+.journey-drawer-panel.journey-drawer-dragging {
+  transition: none;
+}
+.journey-drawer-scrim {
+  animation: journey-drawer-scrim-in 200ms ease-out;
+  transition: opacity 200ms ease-out;
+}
+@keyframes journey-drawer-scrim-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

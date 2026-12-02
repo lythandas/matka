@@ -12,7 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, Plus, Trash2, Search, Link as LinkIcon, Copy, Eye, PlusCircle, Pencil, Globe, Lock, Unlock, X } from 'lucide-react';
+import { Loader2, Plus, Save, Trash2, Search, Link as LinkIcon, Copy, Eye, PlusCircle, Pencil, Globe, Lock, Unlock, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { showError, showSuccess } from '@/utils/toast';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -43,6 +43,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useIsMobile } from '@/hooks/use-mobile';
 import { COLOR_SCHEMES } from '@/contexts/ColorSchemeContext';
 import {
@@ -178,7 +179,7 @@ const ManageJourneyDialog: React.FC<ManageJourneyDialogProps> = ({
         !collaborators.some(collab => collab.user_id === u.id) && u.id !== journey.user_id
       );
       setSearchResults(filteredData);
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error searching users:', error);
       showError(t('common.failedToSearchForUsers'));
       setSearchResults([]);
@@ -252,9 +253,9 @@ const ManageJourneyDialog: React.FC<ManageJourneyDialogProps> = ({
 
       showSuccess(t('common.journeyRenamedSuccessfully', { journeyName }));
       onJourneyUpdated();
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error renaming journey:', error);
-      showError(error.message || t('common.failedToRenameJourney'));
+      showError((error as Error).message || t('common.failedToRenameJourney'));
     } finally {
       setIsRenaming(false);
     }
@@ -295,9 +296,9 @@ const ManageJourneyDialog: React.FC<ManageJourneyDialogProps> = ({
       setHasPassphrase(updatedJourney.has_passphrase || false);
       showSuccess(t('common.journeyPublicStatusUpdated', { status: updatedJourney.is_public ? t('common.public') : t('common.private') }));
       onJourneyUpdated();
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error updating public status:', error);
-      showError(error.message || t('common.failedToUpdatePublicStatus'));
+      showError((error as Error).message || t('common.failedToUpdatePublicStatus'));
     } finally {
       setIsUpdatingPublicStatus(false);
     }
@@ -344,9 +345,9 @@ const ManageJourneyDialog: React.FC<ManageJourneyDialogProps> = ({
       setPassphrase('');
       showSuccess(t('common.passphraseSetSuccessfully'));
       onJourneyUpdated();
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error setting passphrase:', error);
-      showError(error.message || t('common.failedToUpdatePassphrase'));
+      showError((error as Error).message || t('common.failedToUpdatePassphrase'));
     } finally {
       setIsSettingPassphrase(false);
     }
@@ -383,9 +384,9 @@ const ManageJourneyDialog: React.FC<ManageJourneyDialogProps> = ({
       setPassphrase('');
       showSuccess(t('common.passphraseClearedSuccessfully'));
       onJourneyUpdated();
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error clearing passphrase:', error);
-      showError(error.message || t('common.failedToUpdatePassphrase'));
+      showError((error as Error).message || t('common.failedToUpdatePassphrase'));
     } finally {
       setIsSettingPassphrase(false);
     }
@@ -439,9 +440,9 @@ const ManageJourneyDialog: React.FC<ManageJourneyDialogProps> = ({
       setSearchUsername('');
       setSearchResults([]);
       setSelectedUserToAdd(null);
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error adding collaborator:', error);
-      showError(error.message || t('common.failedToAddCollaborator'));
+      showError((error as Error).message || t('common.failedToAddCollaborator'));
     } finally {
       setIsAddingCollaborator(false);
     }
@@ -482,9 +483,9 @@ const ManageJourneyDialog: React.FC<ManageJourneyDialogProps> = ({
       showSuccess(t('common.permissionsUpdatedSuccessfully'));
       fetchCollaborators();
       onJourneyUpdated();
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error updating collaborator permissions:', error);
-      showError(error.message || t('common.failedToUpdateCollaboratorPermissions'));
+      showError((error as Error).message || t('common.failedToUpdateCollaboratorPermissions'));
     } finally {
       setIsUpdatingCollaborator(false);
     }
@@ -516,9 +517,9 @@ const ManageJourneyDialog: React.FC<ManageJourneyDialogProps> = ({
       showSuccess(t('common.collaboratorRemovedSuccessfully', { username }));
       fetchCollaborators();
       onJourneyUpdated();
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error removing collaborator:', error);
-      showError(error.message || t('common.failedToRemoveCollaborator'));
+      showError((error as Error).message || t('common.failedToRemoveCollaborator'));
     } finally {
       setIsUpdatingCollaborator(false);
     }
@@ -560,9 +561,9 @@ const ManageJourneyDialog: React.FC<ManageJourneyDialogProps> = ({
       }
 
       onJourneyUpdated();
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error updating journey color scheme:', error);
-      showError(error.message || t('common.failedToUpdateJourney'));
+      showError((error as Error).message || t('common.failedToUpdateJourney'));
       // Revert
       setJourneyColorScheme(journey.color_scheme ?? null);
       applyColorSchemeClass(journey.color_scheme ?? null);
@@ -602,9 +603,9 @@ const ManageJourneyDialog: React.FC<ManageJourneyDialogProps> = ({
       showSuccess(t('common.journeyDeletedSuccessfully', { journeyName: journey.name }));
       onJourneyUpdated();
       onClose();
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error deleting journey:', error);
-      showError(error.message || t('common.failedToDeleteJourney'));
+      showError((error as Error).message || t('common.failedToDeleteJourney'));
     } finally {
       setIsDeletingJourney(false);
     }
@@ -619,7 +620,7 @@ const ManageJourneyDialog: React.FC<ManageJourneyDialogProps> = ({
     <Dialog open={isOpen} onOpenChange={onClose}>
       {/* Mobile: fullscreen settings page (mockup A, docs/mockups/mobile-manage-journey.html);
           md: (768px) matches useIsMobile. Desktop keeps the centered dialog. */}
-      <DialogContent className="flex h-[100dvh] max-h-none w-full max-w-none translate-x-[-50%] translate-y-[-50%] flex-col rounded-none border-0 p-0 gap-0 overflow-hidden md:max-w-[700px] md:h-auto md:max-h-[90vh] md:rounded-lg md:border md:p-6 md:gap-4">
+      <DialogContent className="flex h-[100dvh] max-h-none w-full max-w-none translate-x-[-50%] translate-y-[-50%] flex-col rounded-none border-0 p-0 gap-0 overflow-hidden md:max-w-[700px] md:h-auto md:max-h-[90vh] md:rounded-lg md:border md:p-6 md:gap-4 [&>button]:hidden md:[&>button]:flex">
         {isMobile ? (
           <div className="flex flex-none items-center gap-2 border-b px-3 py-2">
             <Button
@@ -643,8 +644,11 @@ const ManageJourneyDialog: React.FC<ManageJourneyDialogProps> = ({
         )}
         <div className="flex-grow overflow-y-auto p-4 space-y-4">
           {/* Journey Owner */}
-          <div className="border rounded-md p-4 bg-muted/50">
-            <h3 className="text-lg font-semibold mb-2">{t('manageJourneyDialog.journeyOwner')}</h3>
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-xl">{t('manageJourneyDialog.journeyOwner')}</CardTitle>
+            </CardHeader>
+            <CardContent>
             <div className="flex items-center space-x-3 mb-4">
               <Avatar className="h-10 w-10">
                 {journey.owner_profile_image_url ? (
@@ -664,34 +668,35 @@ const ManageJourneyDialog: React.FC<ManageJourneyDialogProps> = ({
               {t('manageJourneyDialog.ownerFullAccess')}
             </p>
 
-            {/* Journey Name input */}
+            {/* Journey Name input + save on the same line */}
             <div className="mb-4 flex flex-col gap-1.5 md:grid md:grid-cols-4 md:items-center md:gap-4">
               <Label htmlFor="journey-name" className="md:text-right">
                 {t('manageJourneyDialog.journeyName')}
               </Label>
-              <Input
-                id="journey-name"
-                value={journeyName}
-                onChange={(e) => setJourneyName(e.target.value)}
-                className="md:col-span-3"
-                placeholder={t('createJourneyDialog.mySummerTrip')}
-                disabled={isRenaming || !canEditJourneyName}
-              />
-            </div>
-            <div className="flex justify-end">
-              <Button onClick={handleRenameJourney} disabled={!journeyName.trim() || isRenaming || !canEditJourneyName} className="hover:ring-2 hover:ring-ring">
-                {isRenaming ? (
-                  <>
-                    <Loader2 className={cn("h-4 w-4", !isMobile && "mr-2")} />
-                    {t('manageJourneyDialog.renaming')}
-                  </>
-                ) : (
-                  <>
-                    {!isMobile && <Pencil className="mr-2 h-4 w-4" />}
-                    {t('manageJourneyDialog.saveJourneyName')}
-                  </>
-                )}
-              </Button>
+              <div className="flex items-center gap-2 md:col-span-3">
+                <Input
+                  id="journey-name"
+                  value={journeyName}
+                  onChange={(e) => setJourneyName(e.target.value)}
+                  placeholder={t('createJourneyDialog.mySummerTrip')}
+                  disabled={isRenaming || !canEditJourneyName}
+                  className="flex-grow"
+                />
+                <Button
+                  size="icon"
+                  onClick={handleRenameJourney}
+                  disabled={!journeyName.trim() || isRenaming || !canEditJourneyName}
+                  aria-label={t('manageJourneyDialog.saveJourneyName')}
+                  title={t('manageJourneyDialog.saveJourneyName')}
+                  className="flex-none hover:ring-2 hover:ring-ring"
+                >
+                  {isRenaming ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="h-4 w-4" />
+                  )}
+                </Button>
+              </div>
             </div>
 
             {/* Color Scheme Section */}
@@ -725,12 +730,16 @@ const ManageJourneyDialog: React.FC<ManageJourneyDialogProps> = ({
                 </Select>
               </div>
             )}
-          </div>
+            </CardContent>
+          </Card>
 
           {/* Public Sharing Section */}
           {canManageJourney && (
-            <div className="border rounded-md p-4">
-              <h3 className="text-lg font-semibold mb-2">{t('manageJourneyDialog.publicSharing')}</h3>
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-xl">{t('manageJourneyDialog.publicSharing')}</CardTitle>
+              </CardHeader>
+              <CardContent>
               <div className="flex items-center justify-between space-x-2 mb-4">
                 <div className="flex items-center space-x-2">
                   <Globe className="h-5 w-5 text-muted-foreground" />
@@ -825,12 +834,16 @@ const ManageJourneyDialog: React.FC<ManageJourneyDialogProps> = ({
                   </div>
                 </div>
               )}
-            </div>
+              </CardContent>
+            </Card>
           )}
 
           {/* Add Collaborator Section with Autocomplete */}
-          <div className="border rounded-md p-4">
-            <h3 className="text-lg font-semibold mb-2">{t('manageJourneyDialog.addNewCollaborator')}</h3>
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-xl">{t('manageJourneyDialog.addNewCollaborator')}</CardTitle>
+            </CardHeader>
+            <CardContent>
             <Command className="rounded-lg border shadow-md mb-4">
               <CommandInput
                 placeholder={t('manageJourneyDialog.searchUsernameToAdd')}
@@ -897,11 +910,15 @@ const ManageJourneyDialog: React.FC<ManageJourneyDialogProps> = ({
                 </Button>
               </div>
             )}
-          </div>
+            </CardContent>
+          </Card>
 
           {/* Current Collaborators Section */}
-          <div className="border rounded-md p-4">
-            <h3 className="text-lg font-semibold mb-2">{t('manageJourneyDialog.currentCollaborators', { count: collaborators.length })}</h3>
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-xl">{t('manageJourneyDialog.currentCollaborators', { count: collaborators.length })}</CardTitle>
+            </CardHeader>
+            <CardContent>
             {loadingCollaborators ? (
               <div className="flex justify-center items-center h-24">
                 <Loader2 className="h-6 w-6 animate-spin text-primary" />
@@ -1063,7 +1080,8 @@ const ManageJourneyDialog: React.FC<ManageJourneyDialogProps> = ({
                 ))}
               </div>
             )}
-          </div>
+            </CardContent>
+          </Card>
           {/* Mobile danger zone (mockup A): isolated red card at the bottom,
               desktop keeps the destructive button in the footer. */}
           {isMobile && canDeleteThisJourney && (

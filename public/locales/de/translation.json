@@ -19,6 +19,7 @@
     "theme": "Thema",
     "hasLocation": "Dieser Beitrag hat einen Standort",
     "backToJourneys": "Zurück zu den Reisen",
+    "close": "Schließen",
     "noUsersFound": "Keine Benutzer gefunden.",
     "search": "Suchen",
     "users": "Benutzer",
@@ -149,6 +150,7 @@
     "manageJourney": "Reise verwalten",
     "administration": "Verwaltung",
     "toggleMenu": "Menü umschalten",
+    "noJourneys": "Keine Reisen",
     "selectJourney": "Reise auswählen",
     "createNewJourney": "Neue Reise erstellen",
     "navigation": "Navigation"
@@ -161,6 +163,9 @@
   },
   "manageAccountDialog": {
     "manageYourAccount": "Ihr Konto verwalten",
+    "profileSection": "Profil",
+    "infoSection": "Informationen",
+    "preferencesSection": "Einstellungen",
     "updatePersonalInfo": "Aktualisieren Sie Ihre persönlichen Informationen und Ihr Profilbild.",
     "yourFirstName": "Ihr Vorname",
     "yourLastName": "Ihr Nachname",

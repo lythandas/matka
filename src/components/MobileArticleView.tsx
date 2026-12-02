@@ -7,6 +7,8 @@ import {
   Minimize,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
+  ChevronDown,
   X,
   MapPin,
 } from "lucide-react";
@@ -545,6 +547,17 @@ const MobileArticleView: React.FC<MobileArticleViewProps> = ({
                 <MapPin className="h-3.5 w-3.5 text-primary" />
                 {!ghost && placeName}
               </span>
+              {/* Expand/collapse affordance: mirrors the tap-anywhere
+                  toggle, visible so the map band doesn't read as static. */}
+              {!ghost && (
+                <span className="absolute top-2 right-2 z-[400] flex items-center justify-center h-8 w-8 text-foreground bg-card/85 border border-border rounded-full backdrop-blur-sm shadow-sm">
+                  {isMapExpanded ? (
+                    <ChevronDown className="h-5 w-5" />
+                  ) : (
+                    <ChevronUp className="h-5 w-5" />
+                  )}
+                </span>
+              )}
             </div>
           ) : (
             <div className="flex-none h-[40vh]">

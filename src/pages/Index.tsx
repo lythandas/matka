@@ -27,6 +27,7 @@ import { getAvatarInitials } from '@/lib/utils';
 import { API_BASE_URL } from '@/config/api';
 import { Post, JourneyCollaborator } from '@/types';
 import { useCreateJourneyDialog } from '@/contexts/CreateJourneyDialogContext';
+import { useThreadTitle } from '@/contexts/ThreadTitleContext';
 import ManageJourneyDialog from '@/components/ManageJourneyDialog';
 import SortToggle from '@/components/SortToggle';
 import { format } from 'date-fns'; // Ensure format is imported
@@ -49,8 +50,10 @@ const Index = () => {
   const { isAuthenticated, user, token } = useAuth();
   const { selectedJourney, loadingJourneys, journeys, fetchJourneys } = useJourneys();
   const { setIsCreateJourneyDialogOpen } = useCreateJourneyDialog();
+  const { setThreadTitleVisible } = useThreadTitle();
   const currentLocale = getDateFnsLocale();
   const isMobile = useIsMobile(); // Use the mobile hook
+  const threadTitleRef = useRef<HTMLHeadingElement>(null);
 
   const [posts, setPosts] = useState<Post[]>([]);
   const [drafts, setDrafts] = useState<Post[]>([]);
@@ -68,6 +71,24 @@ const Index = () => {
 
   const [isManageJourneyDialogOpen, setIsManageJourneyDialogOpen] = useState<boolean>(false);
   const [journeyCollaborators, setJourneyCollaborators] = useState<JourneyCollaborator[]>([]);
+
+  // Tell the top bar when the in-page journey title scrolls out of view,
+  // so it can show the journey name in the bar without duplicating it.
+  useEffect(() => {
+    const el = threadTitleRef.current;
+    if (!el) {
+      // No thread title rendered (loading / no posts): nothing duplicates
+      // the name, the bar may show it.
+      setThreadTitleVisible(false);
+      return;
+    }
+    setThreadTitleVisible(true);
+    const observer = new IntersectionObserver(
+      ([entry]) => setThreadTitleVisible(entry.isIntersecting)
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [posts.length, drafts.length, selectedJourney?.id, setThreadTitleVisible]);
 
   const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
 
@@ -122,7 +143,7 @@ const Index = () => {
       }
       const data: Post[] = await response.json();
       setPosts(data);
-    } catch (error: any) { // Corrected syntax here
+    } catch (error) { // Corrected syntax here
       console.error('Error fetching posts:', error);
       showError(t('common.failedToLoadPosts'));
     } finally {
@@ -143,7 +164,7 @@ const Index = () => {
       }
       const data: Post[] = await response.json();
       setDrafts(data);
-    } catch (error: any) { // Corrected syntax here
+    } catch (error) { // Corrected syntax here
       console.error('Error fetching drafts:', error);
       showError(t('indexPage.failedToLoadDrafts'));
     } finally {
@@ -224,9 +245,9 @@ const Index = () => {
         console.log(`[handleDeletePost] Posts state updated. Current posts count: ${posts.length - 1}`); // Log new count
       }
       setMapRefreshKey(prev => prev + 1); // Force map refresh after deletion
-    } catch (error: any) {
+    } catch (error) {
       console.error('[handleDeletePost] Error deleting post:', error);
-      showError(error.message || t('common.failedToDeletePost'));
+      showError((error as Error).message || t('common.failedToDeletePost'));
     }
   };
 
@@ -415,7 +436,7 @@ const Index = () => {
 
         {(posts.length > 0 || drafts.length > 0) && (
           <>
-            <h2 className="text-2xl font-bold text-foreground truncate">
+            <h2 ref={threadTitleRef} className="text-2xl font-bold text-foreground truncate">
               {selectedJourney.name}
             </h2>
             <Tabs defaultValue="posts" className="w-full mt-8">

@@ -1,15 +1,14 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet"; // Import SheetHeader, SheetTitle
-import { Menu, Compass, Plus, ChevronDown, Wrench, Users } from 'lucide-react';
+import { Compass, Plus, ChevronDown, Wrench } from 'lucide-react';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import UserProfileDropdown from '@/components/UserProfileDropdown';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
 import { useJourneys } from '@/contexts/JourneyContext';
-import { useNavigate } from 'react-router-dom';
+import JourneyDrawer from '@/components/JourneyDrawer';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,6 +19,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from '@/lib/utils';
 import ManageJourneyDialog from './ManageJourneyDialog';
+import { useThreadTitle } from '@/contexts/ThreadTitleContext';
 import { useTranslation } from 'react-i18next';
 
 interface TopBarProps {
@@ -29,7 +29,7 @@ interface TopBarProps {
 const TopBar: React.FC<TopBarProps> = ({ setIsCreateJourneyDialogOpen }) => {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
-  const navigate = useNavigate();
+  const { threadTitleVisible } = useThreadTitle();
   const { isAuthenticated, user } = useAuth();
   const { journeys, selectedJourney, setSelectedJourney, loadingJourneys, fetchJourneys } = useJourneys();
 
@@ -38,14 +38,15 @@ const TopBar: React.FC<TopBarProps> = ({ setIsCreateJourneyDialogOpen }) => {
   const canManageSelectedJourney = isAuthenticated && selectedJourney && (user?.id === selectedJourney.user_id || user?.isAdmin);
   const canCreateJourney = isAuthenticated;
 
-  const renderJourneyDropdown = (isMobileView: boolean) => (
+  // Desktop: centered journey dropdown in the top bar.
+  const renderJourneyDropdown = () => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           variant="outline"
           className={cn(
             "justify-between text-base font-semibold flex items-center",
-            isMobileView ? "w-full min-w-0" : "min-w-[150px]",
+            "min-w-[150px]",
             "bg-background text-foreground hover:bg-accent hover:text-accent-foreground",
             "hover:ring-2 hover:ring-ring hover:bg-transparent hover:text-inherit"
           )}
@@ -56,7 +57,7 @@ const TopBar: React.FC<TopBarProps> = ({ setIsCreateJourneyDialogOpen }) => {
           <ChevronDown className="ml-2 h-4 w-4 shrink-0" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className={isMobileView ? "w-full" : "w-56"} align={isMobileView ? "start" : "end"}>
+      <DropdownMenuContent className="w-56" align="end">
         <DropdownMenuLabel>{t('topBar.journeys')}</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {loadingJourneys ? (
@@ -92,80 +93,50 @@ const TopBar: React.FC<TopBarProps> = ({ setIsCreateJourneyDialogOpen }) => {
   );
 
   return (
-    <div className="flex items-center justify-between py-4 px-4 sm:px-6 lg:px-8 border-b border-border bg-background sticky top-0 z-30 relative">
-      <div className="flex items-center space-x-4">
-        {isMobile && (
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="hover:ring-2 hover:ring-ring hover:bg-transparent hover:text-inherit">
-                <Menu className="h-6 w-6" />
-                <span className="sr-only">{t('topBar.toggleMenu')}</span>
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="left" className="w-64 p-0 flex flex-col">
-              <SheetHeader className="p-4 pb-2"> {/* Added SheetHeader */}
-                <SheetTitle className="text-xl font-bold">{t('topBar.navigation')}</SheetTitle> {/* Added SheetTitle */}
-              </SheetHeader>
-              <nav className="flex-grow p-4 space-y-2">
-                {isAuthenticated && (
-                  <>
-                    <Button
-                      variant="ghost"
-                      className="w-full justify-start text-lg font-semibold"
-                      onClick={() => { navigate('/'); }}
-                    >
-                      {t('topBar.journeys')}
-                    </Button>
-                    {renderJourneyDropdown(true)}
-                    {canManageSelectedJourney && (
-                      <Button
-                        variant="ghost"
-                        className="w-full justify-start text-lg font-semibold"
-                        onClick={() => setIsManageJourneyDialogOpen(true)}
-                      >
-                        <Wrench className="mr-2 h-4 w-4" /> {t('topBar.manageJourney')}
-                      </Button>
-                    )}
-                    {user?.isAdmin && (
-                      <Button
-                        variant="ghost"
-                        className="w-full justify-start text-lg font-semibold"
-                        onClick={() => navigate('/admin')}
-                      >
-                        <Users className="mr-2 h-4 w-4" /> {t('topBar.administration')}
-                      </Button>
-                    )}
-                  </>
+    <>
+      <div className="sticky top-0 z-30 border-b border-border bg-background">
+        {isMobile && isAuthenticated ? (
+          <JourneyDrawer
+            journeys={journeys}
+            selectedJourney={selectedJourney}
+            onSelectJourney={setSelectedJourney}
+            loadingJourneys={loadingJourneys}
+            canManage={!!canManageSelectedJourney}
+            onManage={() => setIsManageJourneyDialogOpen(true)}
+            canCreate={canCreateJourney}
+            onCreate={() => setIsCreateJourneyDialogOpen(true)}
+            right={<UserProfileDropdown />}
+            showJourneyName={!threadTitleVisible}
+          />
+        ) : (
+          <div className="relative flex items-center justify-between gap-2 py-4 px-4 sm:px-6 lg:px-8">
+            <div className="flex items-center">
+              <Compass className="mr-2 h-6 w-6 text-foreground" />
+              <h1 className="text-2xl font-extrabold text-foreground">{t('app.name')}</h1>
+            </div>
+
+            {!isMobile && isAuthenticated && (
+              <div className="absolute left-1/2 -translate-x-1/2 flex items-center space-x-2">
+                {renderJourneyDropdown()}
+                {canManageSelectedJourney && (
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => setIsManageJourneyDialogOpen(true)}
+                    className="hover:ring-2 hover:ring-ring hover:bg-transparent hover:text-inherit"
+                  >
+                    <Wrench className="h-4 w-4" />
+                    <span className="sr-only">{t('topBar.manageJourney')}</span>
+                  </Button>
                 )}
-              </nav>
-            </SheetContent>
-          </Sheet>
+              </div>
+            )}
+
+            <div className="flex items-center space-x-2">
+              <UserProfileDropdown />
+            </div>
+          </div>
         )}
-        <div className="flex items-center">
-          <Compass className="mr-2 h-6 w-6 text-foreground" />
-          <h1 className="text-2xl font-extrabold text-foreground">{t('app.name')}</h1>
-        </div>
-      </div>
-
-      {!isMobile && isAuthenticated && (
-        <div className="absolute left-1/2 -translate-x-1/2 flex items-center space-x-2">
-          {renderJourneyDropdown(false)}
-          {canManageSelectedJourney && (
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => setIsManageJourneyDialogOpen(true)}
-              className="hover:ring-2 hover:ring-ring hover:bg-transparent hover:text-inherit"
-            >
-              <Wrench className="h-4 w-4" />
-              <span className="sr-only">{t('topBar.manageJourney')}</span>
-            </Button>
-          )}
-        </div>
-      )}
-
-      <div className="flex items-center space-x-2">
-        <UserProfileDropdown />
       </div>
 
       {selectedJourney && (
@@ -178,7 +149,7 @@ const TopBar: React.FC<TopBarProps> = ({ setIsCreateJourneyDialogOpen }) => {
           }}
         />
       )}
-    </div>
+    </>
   );
 };
 

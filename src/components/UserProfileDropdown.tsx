@@ -16,17 +16,17 @@ import { LogOut, Settings, User as UserIcon, Users } from 'lucide-react';
 import LoginDialog from './LoginDialog';
 import RegisterDialog from './RegisterDialog';
 import ManageAccountDialog from './ManageAccountDialog';
+import AdminPage from '@/pages/AdminPage';
 import { getAvatarInitials } from '@/lib/utils';
-import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next'; // Import useTranslation
 
 const UserProfileDropdown: React.FC = () => {
   const { t } = useTranslation(); // Initialize useTranslation
   const { isAuthenticated, user, logout, usersExist } = useAuth();
-  const navigate = useNavigate();
   const [isLoginDialogOpen, setIsLoginDialogOpen] = useState<boolean>(false);
   const [isRegisterDialogOpen, setIsRegisterDialogOpen] = useState<boolean>(false);
   const [isManageAccountDialogOpen, setIsManageAccountDialogOpen] = useState<boolean>(false);
+  const [isAdminPageOpen, setIsAdminPageOpen] = useState<boolean>(false);
 
   const displayName = user?.name || user?.username;
 
@@ -91,7 +91,7 @@ const UserProfileDropdown: React.FC = () => {
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           {user?.isAdmin && ( // Only show Admin link if user is an admin
-            <DropdownMenuItem onClick={() => navigate('/admin')}>
+            <DropdownMenuItem onClick={() => setIsAdminPageOpen(true)}>
               <Users className="mr-2 h-4 w-4" />
               <span>{t('userProfileDropdown.administration')}</span>
             </DropdownMenuItem>
@@ -113,6 +113,13 @@ const UserProfileDropdown: React.FC = () => {
           isOpen={isManageAccountDialogOpen}
           onClose={() => setIsManageAccountDialogOpen(false)}
           currentUser={user}
+        />
+      )}
+
+      {user?.isAdmin && (
+        <AdminPage
+          isOpen={isAdminPageOpen}
+          onClose={() => setIsAdminPageOpen(false)}
         />
       )}
     </>

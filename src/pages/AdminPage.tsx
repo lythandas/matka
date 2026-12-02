@@ -6,10 +6,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, Plus, ArrowLeft, Trash2, KeyRound, Wrench, Globe, Map } from 'lucide-react'; // Added Wrench and Globe icons
+import { Loader2, Plus, X, Trash2, KeyRound, Wrench, Globe, Map } from 'lucide-react'; // Added Wrench and Globe icons
 import { useAuth } from '@/contexts/AuthContext';
 import { showError, showSuccess } from '@/utils/toast';
-import { useNavigate } from 'react-router-dom';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import CreateUserDialog from '@/components/CreateUserDialog';
 import ResetPasswordDialog from '@/components/ResetPasswordDialog';
 import ManageJourneyDialog from '@/components/ManageJourneyDialog'; // Import ManageJourneyDialog
@@ -34,9 +39,13 @@ import { getDateFnsLocale } from '@/utils/date-locales'; // Import the locale ut
 import { useJourneys } from '@/contexts/JourneyContext'; // Import useJourneys
 import { useIsMobile } from '@/hooks/use-mobile'; // Import useIsMobile
 
-const AdminPage: React.FC = () => {
+interface AdminPageProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+const AdminPage: React.FC<AdminPageProps> = ({ isOpen, onClose }) => {
   const { t } = useTranslation(); // Initialize useTranslation
-  const navigate = useNavigate();
   const { user: currentUser, token } = useAuth();
   const { fetchJourneys: fetchAllJourneysForContext } = useJourneys(); // Get fetchJourneys from context
   const currentLocale = getDateFnsLocale();
@@ -156,15 +165,17 @@ const AdminPage: React.FC = () => {
   };
 
   useEffect(() => {
-    if (currentUser?.isAdmin) {
-      fetchUsers();
-      fetchJourneys(); // Fetch journeys when component mounts
-      fetchMapTiles();
-    } else {
-      showError(t('common.accessDeniedAdminPage')); // Translated error
-      navigate('/');
+    if (!isOpen) return;
+    if (!currentUser?.isAdmin) {
+      // No error toast here: the entry point is only rendered for admins,
+      // this is just a safety net.
+      onClose();
+      return;
     }
-  }, [currentUser, navigate, fetchUsers, fetchJourneys, fetchMapTiles, t]);
+    fetchUsers();
+    fetchJourneys(); // Fetch journeys when component mounts
+    fetchMapTiles();
+  }, [isOpen, currentUser, onClose, fetchUsers, fetchJourneys, fetchMapTiles]);
 
   const handleUserCreated = (newUser: User) => {
     setUsers((prev) => [...prev, newUser]);
@@ -255,17 +266,34 @@ const AdminPage: React.FC = () => {
   }
 
   return (
-    <div className="w-full max-w-5xl mx-auto p-4 sm:p-6 lg:p-8">
-      <div className="flex items-center justify-between mb-8">
-        <Button
-          variant="outline"
-          onClick={() => navigate('/')}
-          className="hover:ring-2 hover:ring-ring hover:bg-transparent hover:text-inherit"
-        >
-          <ArrowLeft className="mr-2 h-4 w-4" /> {t('common.backToJourneys')}
-        </Button>
-        <h1 className="text-3xl font-bold">{t('adminPage.adminDashboard')}</h1>
-      </div>
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      {/* Same window pattern as ManageAccountDialog / ManageJourneyDialog:
+          fullscreen page on mobile (appbar: ✕ | title), centered dialog on
+          desktop (built-in ✕). md: (768px) matches useIsMobile. */}
+      <DialogContent className="flex h-[100dvh] max-h-none w-full max-w-none translate-x-[-50%] translate-y-[-50%] flex-col rounded-none border-0 p-0 gap-0 overflow-hidden md:max-w-[900px] md:h-auto md:max-h-[90vh] md:rounded-lg md:border md:p-6 md:gap-4 [&>button]:hidden md:[&>button]:flex">
+        {isMobile ? (
+          <div className="flex flex-none items-center gap-2 border-b px-3 py-2">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onClose}
+              aria-label={t('common.close')}
+            >
+              <X className="h-5 w-5" />
+            </Button>
+            <h2 className="truncate text-base font-bold">{t('adminPage.adminDashboard')}</h2>
+          </div>
+        ) : (
+          <DialogHeader>
+            <DialogTitle>
+              {t('adminPage.adminDashboard')}{' '}
+              <span className="align-middle text-sm font-normal text-muted-foreground">
+                v{import.meta.env.VITE_APP_VERSION || 'dev'}
+              </span>
+            </DialogTitle>
+          </DialogHeader>
+        )}
+        <div className="flex-grow overflow-y-auto p-4 md:p-6">
 
       {/* Manage Users Section */}
       <Card className="mb-8">
@@ -667,7 +695,9 @@ const AdminPage: React.FC = () => {
           onJourneyUpdated={handleJourneyUpdated}
         />
       )}
-    </div>
+      </div>
+      </DialogContent>
+    </Dialog>
   );
 };
 

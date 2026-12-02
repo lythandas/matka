@@ -19,9 +19,12 @@ WORKDIR /app/frontend
 COPY package.json package-lock.json* ./
 RUN npm ci
 COPY . .
-# Map tiles are configured server-side (backend config.yaml + docker secret,
-# served at runtime via GET /api/config) — nothing baked into the bundle.
+# Map tiles are configured at runtime via the admin UI (app_settings table,
+# served by GET /api/config) — nothing baked into the bundle. The app
+# version comes from the git tag through the APP_VERSION build arg.
+ARG APP_VERSION=dev
 ENV VITE_API_BASE_URL=/api
+ENV VITE_APP_VERSION=$APP_VERSION
 RUN npm run build
 
 # Stage 4: Final image

@@ -68,7 +68,7 @@ const CreateJourneyDialog: React.FC<CreateJourneyDialogProps> = ({ isOpen, onClo
           </div>
           {/* Removed public switch and passphrase input */}
         </div>
-        <DialogFooter>
+        <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose} disabled={isCreating} className="hover:ring-2 hover:ring-ring hover:bg-transparent hover:text-inherit">
             {t('common.cancel')}
           </Button>

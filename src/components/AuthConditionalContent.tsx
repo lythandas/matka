@@ -6,26 +6,10 @@ import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import AppLayout from '@/components/AppLayout';
 import Index from '@/pages/Index';
-import AdminPage from '@/pages/AdminPage';
 import LoginPage from '@/pages/LoginPage';
 import NotFound from '@/pages/NotFound';
 import PublicJourneyPage from '@/pages/PublicJourneyPage';
 import PublicPageLayout from './PublicPageLayout';
-
-// ProtectedRoute component to guard admin access
-const ProtectedRoute = ({ children, adminOnly = false }: { children: JSX.Element; adminOnly?: boolean }) => {
-  const { isAuthenticated, user } = useAuth();
-
-  if (!isAuthenticated) {
-    return <Navigate to="/" replace />;
-  }
-
-  if (adminOnly && !user?.isAdmin) {
-    return <Navigate to="/" replace />;
-  }
-
-  return children;
-};
 
 const AuthConditionalContent: React.FC = () => {
   const { isAuthenticated, isAuthLoading } = useAuth();
@@ -49,14 +33,10 @@ const AuthConditionalContent: React.FC = () => {
       {isAuthenticated ? (
         <Route path="/" element={<AppLayout />}>
           <Route index element={<Index />} />
-          <Route
-            path="/admin"
-            element={
-              <ProtectedRoute adminOnly>
-                <AdminPage />
-              </ProtectedRoute>
-            }
-          />
+          {/* The admin dashboard is now a dialog opened from the profile
+              menu (same window as account/journey management) — the old
+              route just redirects home. */}
+          <Route path="/admin" element={<Navigate to="/" replace />} />
           {/* ADD ALL CUSTOM AUTHENTICATED ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Route>
