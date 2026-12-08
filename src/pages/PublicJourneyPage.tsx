@@ -15,6 +15,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { getAvatarInitials } from '@/lib/utils'; // Corrected import statement
 import { useTranslation } from 'react-i18next';
 import { getDateFnsLocale } from '@/utils/date-locales';
+import { postAnchorId } from '@/utils/postHash';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import ShineCard from '@/components/ShineCard';
@@ -310,6 +311,7 @@ const PublicJourneyPage: React.FC = () => {
                     key={post.id}
                     post={post}
                     onClick={() => handlePostClick(post, index)}
+                    id={postAnchorId(post.id)}
                     canEdit={false}
                     canDelete={false}
                     onPostUpdated={() => {}}
@@ -326,6 +328,7 @@ const PublicJourneyPage: React.FC = () => {
                     key={post.id}
                     post={post}
                     onClick={() => handlePostClick(post, index)}
+                    id={postAnchorId(post.id)}
                     canEdit={false}
                     canDelete={false}
                     onPostUpdated={() => {}}

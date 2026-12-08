@@ -44,6 +44,7 @@ import ListPostCard from '@/components/ListPostCard'; // Import ListPostCard
 import PostActions from '@/components/PostActions'; // Import PostActions
 import PostCalendarPanel from '@/components/PostCalendarPanel'; // Calendar navigation panel
 import { dateKey } from '@/utils/postDates';
+import { postAnchorId } from '@/utils/postHash';
 
 const Index = () => {
   const { t } = useTranslation();
@@ -486,7 +487,7 @@ const Index = () => {
                           key={post.id}
                           post={post}
                           onClick={() => handlePostClick(post, index)}
-                          id={`post-${post.id}`}
+                          id={postAnchorId(post.id)}
                           canEdit={canEditPost}
                           canDelete={canDeletePost}
                           onPostUpdated={handlePostUpdated}
@@ -518,6 +519,7 @@ const Index = () => {
                           key={post.id}
                           post={post}
                           onClick={() => handlePostClick(post, index)}
+                          id={postAnchorId(post.id)}
                           canEdit={canEditPost}
                           canDelete={canDeletePost}
                           onPostUpdated={handlePostUpdated}

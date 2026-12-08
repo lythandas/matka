@@ -21,6 +21,7 @@ interface GridPostCardProps {
   post: Post;
   onClick: () => void;
   className?: string;
+  id?: string; // DOM anchor (post-<id>), same as ListPostCard
   canEdit: boolean; // New prop
   canDelete: boolean; // New prop
   onPostUpdated: (updatedPost: Post) => void; // New prop
@@ -33,6 +34,7 @@ const GridPostCard: React.FC<GridPostCardProps> = ({
   post,
   onClick,
   className,
+  id,
   canEdit,
   canDelete,
   onPostUpdated,
@@ -118,6 +120,7 @@ const GridPostCard: React.FC<GridPostCardProps> = ({
         className
       )}
       onClick={onClick}
+      id={id}
     >
       <CardContent className="p-0">
         <AspectRatio ratio={1 / 1}>
