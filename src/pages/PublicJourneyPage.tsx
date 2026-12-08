@@ -12,10 +12,11 @@ import ListPostCard from '@/components/ListPostCard'; // Import ListPostCard
 import PostDetailDialog from '@/components/PostDetailDialog';
 import { format } from 'date-fns'; // Ensure format is imported
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { getAvatarInitials } from '@/lib/utils'; // Corrected import statement
+import { getAvatarInitials, cn } from '@/lib/utils'; // Corrected import statement
 import { useTranslation } from 'react-i18next';
 import { getDateFnsLocale } from '@/utils/date-locales';
 import { postAnchorId } from '@/utils/postHash';
+import { usePostHashLinks } from '@/hooks/usePostHashLinks';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import ShineCard from '@/components/ShineCard';
@@ -53,6 +54,22 @@ const PublicJourneyPage: React.FC = () => {
   const [isDetailDialogOpen, setIsDetailDialogOpen] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'map'>('list'); // New state for view mode
   const [mapRefreshKey, setMapRefreshKey] = useState(0); // New state to force map refresh
+
+  // Deep links (#post= / #at=, spec: 2026-12-07-article-deep-links-design):
+  // same shared hook as Index — identical behaviour visitor/authenticated by
+  // construction. Must sit above the loading/passphrase early returns (no
+  // conditional hook). The fragment is client-side only: it survives the
+  // passphrase gate and resolves once the posts are fetched.
+  const { highlightedPostId } = usePostHashLinks({
+    posts,
+    ready: !loading && !error && !showPassphraseForm,
+    spyActive: viewMode !== 'map' && !isDetailDialogOpen,
+    onOpenPost: (post, index) => {
+      setSelectedPostForDetail(post);
+      setSelectedPostIndex(index);
+      setIsDetailDialogOpen(true);
+    },
+  });
 
   const PASSPHRASE_STORAGE_KEY = `publicJourneyPassphrase_${publicLinkId}`;
 
@@ -318,6 +335,10 @@ const PublicJourneyPage: React.FC = () => {
                     onPostDeleted={async () => {}}
                     journeyOwnerId=""
                     journeyCollaborators={[]}
+                    className={cn(
+                      post.id === highlightedPostId &&
+                        'ring-2 ring-primary ring-offset-2 ring-offset-background',
+                    )}
                   />
                 ))}
               </div>
@@ -335,6 +356,10 @@ const PublicJourneyPage: React.FC = () => {
                     onPostDeleted={async () => {}}
                     journeyOwnerId=""
                     journeyCollaborators={[]}
+                    className={cn(
+                      post.id === highlightedPostId &&
+                        'ring-2 ring-primary ring-offset-2 ring-offset-background',
+                    )}
                   />
                 ))}
               </div>
