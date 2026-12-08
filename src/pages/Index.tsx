@@ -36,6 +36,7 @@ import { getDateFnsLocale } from '@/utils/date-locales';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile'; // Import useIsMobile
+import { usePostHashLinks } from '@/hooks/usePostHashLinks';
 import CreatePostFormContent from '@/components/CreatePostFormContent'; // Import the new form content
 import CreatePostDialog from '@/components/CreatePostDialog'; // Import the new dialog
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"; // Import Tooltip components
@@ -99,10 +100,9 @@ const Index = () => {
   const [postIdToScrollTo, setPostIdToScrollTo] = useState<string | null>(null); // New state for scrolling
 
   // Calendar navigation (spec: 2026-11-27-calendar-post-navigation):
-  // day of the topmost visible post (follows the wall scroll) and temporary
-  // highlight ring on the post targeted by a calendar date click.
+  // day of the topmost visible post (follows the wall scroll). The
+  // highlight ring state lives in usePostHashLinks (shared with deep links).
   const [currentDateKey, setCurrentDateKey] = useState<string | null>(null);
-  const [highlightedPostId, setHighlightedPostId] = useState<string | null>(null);
 
   const fetchJourneyCollaborators = useCallback(async (journeyId: string) => {
     if (!user || !user.id || !token) {
@@ -352,6 +352,25 @@ const Index = () => {
   });
 
   const displayedPosts = sortedPosts;
+
+  // Deep links (#post= / #at=, spec: 2026-12-07-article-deep-links-design):
+  // arrival opens/scrolls to the target post, scroll-spy follows the
+  // topmost visible card, and the highlight ring is shared with the
+  // calendar flow (highlightPost). Resolution by id, never index — survives
+  // the SortToggle flip of displayedPosts.
+  const { highlightedPostId, highlightPost } = usePostHashLinks({
+    posts: displayedPosts,
+    ready: !!selectedJourney && posts.length > 0,
+    spyActive: viewMode !== 'map' && !isDetailDialogOpen,
+    onOpenPost: (post, index) => {
+      // Force-open: deliberately bypasses handlePostClick (its mobile+grid
+      // branch jumps to the list view instead) — a shared #post= link opens
+      // the article, whatever the view or viewport.
+      setSelectedPostForDetail(post);
+      setSelectedPostIndex(index);
+      setIsDetailDialogOpen(true);
+    },
+  });
   const hasPostsWithCoordinates = posts.some(post => post.coordinates);
 
   // Track the topmost visible post for the calendar's "current day" marker:
@@ -394,16 +413,10 @@ const Index = () => {
     if (viewMode !== 'list') setViewMode('list');
     setCurrentDateKey(key);
     setPostIdToScrollTo(postId);
-    setHighlightedPostId(postId);
-  }, [viewMode]);
+    highlightPost(postId);
+  }, [viewMode, highlightPost]);
 
-  // Highlight ring on the targeted card: removed after ~1.6 s (mockup timing);
-  // re-clicking another date resets the timer (single active ring).
-  useEffect(() => {
-    if (!highlightedPostId) return;
-    const timer = setTimeout(() => setHighlightedPostId(null), 1600);
-    return () => clearTimeout(timer);
-  }, [highlightedPostId]);
+  // The highlight ring (1.6 s auto-clear) is owned by usePostHashLinks.
 
   const canCreatePostUI = isAuthenticated && selectedJourney && (user?.id === selectedJourney.user_id || user?.isAdmin || journeyCollaborators.some(collab => collab.user_id === user?.id && collab.can_publish_posts));
   const canCreateJourneyUI = isAuthenticated;
@@ -526,6 +539,10 @@ const Index = () => {
                           onPostDeleted={handleDeletePost}
                           journeyOwnerId={selectedJourney.user_id}
                           journeyCollaborators={journeyCollaborators}
+                          className={cn(
+                            post.id === highlightedPostId &&
+                              'ring-2 ring-primary ring-offset-2 ring-offset-background',
+                          )}
                         />
                       );
                     })}
