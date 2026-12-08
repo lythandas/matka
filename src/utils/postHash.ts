@@ -47,18 +47,18 @@ export function buildPostHash(kind: PostHashKind, postId: string): string {
 }
 
 /**
- * Id of the card with the highest intersection ratio; ties go to the first
- * inserted (display order — the first card wins, matching the feed's
- * top-to-bottom reading). Null when no card is visible at all.
+ * Id of the topmost visible card: the FIRST card in display order still
+ * intersecting the viewport. Enter/exit events are always delivered by the
+ * observer, so a visibility set is never stale — unlike cached intersection
+ * ratios, which freeze between threshold crossings and can rank a card below
+ * the real top. Null when nothing is visible.
  */
-export function pickTopVisibleCard(ratios: ReadonlyMap<string, number>): string | null {
-  let bestId: string | null = null;
-  let bestRatio = 0;
-  for (const [postId, ratio] of ratios) {
-    if (ratio > bestRatio) {
-      bestRatio = ratio;
-      bestId = postId;
-    }
+export function pickTopVisibleCard(
+  orderedIds: readonly string[],
+  visible: ReadonlySet<string>,
+): string | null {
+  for (const id of orderedIds) {
+    if (visible.has(id)) return id;
   }
-  return bestId;
+  return null;
 }

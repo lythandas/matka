@@ -64,6 +64,7 @@ const PublicJourneyPage: React.FC = () => {
     posts,
     ready: !loading && !error && !showPassphraseForm,
     spyActive: viewMode !== 'map' && !isDetailDialogOpen,
+    spyScope: viewMode,
     onOpenPost: (post, index) => {
       setSelectedPostForDetail(post);
       setSelectedPostIndex(index);

@@ -24,11 +24,18 @@ export interface UsePostHashLinksOptions {
   ready: boolean;
   /** Cards visible (list/grid view) AND no article open. */
   spyActive: boolean;
+  /**
+   * Changes when the observed cards are REPLACED without spyActive flipping
+   * (list <-> grid remounts the cards; both keep spyActive true). The
+   * observer must be rebuilt or it keeps watching detached elements.
+   * Pass the view mode; omitted on pages with a single card layout.
+   */
+  spyScope?: string;
   /** Force-open an article (any view, any viewport) — resolution by id, never index. */
   onOpenPost: (post: Post, index: number) => void;
 }
 
-export function usePostHashLinks({ posts, ready, spyActive, onOpenPost }: UsePostHashLinksOptions) {
+export function usePostHashLinks({ posts, ready, spyActive, spyScope, onOpenPost }: UsePostHashLinksOptions) {
   const [highlightedPostId, setHighlightedPostId] = useState<string | null>(null);
   // Arrival consumed: a STATE (not a ref) so the spy effect re-runs when it
   // flips — an `#at=` arrival opens no dialog, so nothing else re-renders and
@@ -95,23 +102,36 @@ export function usePostHashLinks({ posts, ready, spyActive, onOpenPost }: UsePos
     // hash was consumed — the spy must never overwrite an unread `#post=`.
     if (!spyActive || !arrivalResolved) return;
 
-    const ratios = new Map<string, number>();
+    const header = document.querySelector('header');
+    const headerHeight = header ? header.getBoundingClientRect().height : 64;
+    // Topmost card = first in display order still intersecting the viewport.
+    // Enter/exit events are always delivered, so the set is never stale —
+    // unlike cached ratios, which freeze between threshold crossings and
+    // made the spy pick a card below the real top. rootMargin covers the
+    // sticky header (+ breathing room): a sliver peeking under it does not
+    // count as visible, so the card the reader is actually on wins.
+    const visible = new Set<string>();
+    const orderedIds = posts.map((p) => p.id);
     let topId: string | null = null;
 
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        const id = entry.target.id.slice('post-'.length);
-        ratios.set(id, entry.isIntersecting ? entry.intersectionRatio : 0);
-      }
-      const next = pickTopVisibleCard(ratios);
-      if (next !== topId) {
-        topId = next;
-        if (next) {
-          // replaceState only: no history entry, back never replays scrolls.
-          window.history.replaceState(null, '', buildPostHash('at', next));
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const id = entry.target.id.slice('post-'.length);
+          if (entry.isIntersecting) visible.add(id);
+          else visible.delete(id);
         }
-      }
-    });
+        const next = pickTopVisibleCard(orderedIds, visible);
+        if (next !== topId) {
+          topId = next;
+          if (next) {
+            // replaceState only: no history entry, back never replays scrolls.
+            window.history.replaceState(null, '', buildPostHash('at', next));
+          }
+        }
+      },
+      { rootMargin: `-${Math.round(headerHeight + 20)}px 0px 0px 0px` },
+    );
 
     for (const post of posts) {
       const element = document.getElementById(postAnchorId(post.id));
@@ -119,9 +139,10 @@ export function usePostHashLinks({ posts, ready, spyActive, onOpenPost }: UsePos
     }
 
     return () => observer.disconnect();
-    // postsIdsKey, not posts: re-observe only when the id set changes.
+    // postsIdsKey, not posts: re-observe only when the id set changes;
+    // spyScope: rebuild when the cards are replaced (list <-> grid).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spyActive, postsIdsKey, arrivalResolved]);
+  }, [spyActive, postsIdsKey, spyScope, arrivalResolved]);
 
   return { highlightedPostId, highlightPost };
 }

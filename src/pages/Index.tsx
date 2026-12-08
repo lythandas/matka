@@ -103,6 +103,9 @@ const Index = () => {
   // day of the topmost visible post (follows the wall scroll). The
   // highlight ring state lives in usePostHashLinks (shared with deep links).
   const [currentDateKey, setCurrentDateKey] = useState<string | null>(null);
+  // Controlled so the deep-link spy can suspend on the drafts tab (its cards
+  // unmount there).
+  const [activeTab, setActiveTab] = useState<string>('posts');
 
   const fetchJourneyCollaborators = useCallback(async (journeyId: string) => {
     if (!user || !user.id || !token) {
@@ -361,7 +364,8 @@ const Index = () => {
   const { highlightedPostId, highlightPost } = usePostHashLinks({
     posts: displayedPosts,
     ready: !!selectedJourney && posts.length > 0,
-    spyActive: viewMode !== 'map' && !isDetailDialogOpen,
+    spyActive: activeTab === 'posts' && viewMode !== 'map' && !isDetailDialogOpen,
+    spyScope: viewMode,
     onOpenPost: (post, index) => {
       // Force-open: deliberately bypasses handlePostClick (its mobile+grid
       // branch jumps to the list view instead) — a shared #post= link opens
@@ -453,7 +457,7 @@ const Index = () => {
             <h2 ref={threadTitleRef} className="text-2xl font-bold text-foreground truncate">
               {selectedJourney.name}
             </h2>
-            <Tabs defaultValue="posts" className="w-full mt-8">
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full mt-8">
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="posts">{t('indexPage.publishedPosts')}</TabsTrigger>
               <TabsTrigger value="drafts">{t('indexPage.drafts')}</TabsTrigger>

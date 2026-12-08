@@ -26,9 +26,12 @@ assert.equal(buildPostHash("at", "abc"), "#at=abc");
 assert.equal(postAnchorId("abc"), "post-abc");
 
 // ---------- pickTopVisibleCard ----------
-assert.equal(pickTopVisibleCard(new Map([["a", 0.9], ["b", 0.4]])), "a");
-assert.equal(pickTopVisibleCard(new Map([["a", 0], ["b", 0]])), null);   // tous nuls
-assert.equal(pickTopVisibleCard(new Map()), null);                       // vide
-assert.equal(pickTopVisibleCard(new Map([["a", 0.3], ["b", 0.3]])), "a"); // égalité -> première insertion
+// Topmost = first card in DISPLAY ORDER still intersecting the viewport
+// (enter/exit events are always delivered; cached ratios go stale between
+// threshold crossings, so ratios must not decide).
+assert.equal(pickTopVisibleCard(['a', 'b', 'c'], new Set(['b', 'c'])), 'b');
+assert.equal(pickTopVisibleCard(['a', 'b', 'c'], new Set(['c'])), 'c');
+assert.equal(pickTopVisibleCard(['a', 'b'], new Set()), null);   // rien de visible
+assert.equal(pickTopVisibleCard([], new Set(['x'])), null);      // ordre vide
 
 console.log("postHash: ok");
