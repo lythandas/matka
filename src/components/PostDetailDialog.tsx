@@ -13,6 +13,7 @@ import { getAvatarInitials } from '@/lib/utils';
 import { Post, Journey } from '@/types';
 import { useTranslation } from 'react-i18next';
 import { getDateFnsLocale } from '@/utils/date-locales';
+import { buildPostHash } from '@/utils/postHash';
 import { useIsMobile } from '@/hooks/use-mobile';
 import {
   thumbnailUrl,
@@ -306,6 +307,25 @@ const PostDetailDialog: React.FC<PostDetailDialogProps> = ({
     // media actually being viewed, not to the array identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, post.id, currentMediaIndex]);
+
+  // Deep link: while an article is open the URL carries #post=<uuid>,
+  // following article-to-article navigation — replaceState only, never a
+  // new history entry. Mobile: MobileArticleView's own [isOpen] effect (a
+  // child) runs before this one, so its single pushed entry exists by the
+  // time we rewrite the URL — the fragment rides that existing entry, and
+  // its history.back() on close falls back to the pre-open hash. The
+  // equality guard in the cleanup is what protects that pre-open hash:
+  // by unmount time the URL has already moved on (back navigation), so we
+  // only strip a hash that is still ours (programmatic close).
+  useEffect(() => {
+    if (!isOpen) return;
+    window.history.replaceState(null, '', buildPostHash('post', post.id));
+    return () => {
+      if (window.location.hash === buildPostHash('post', post.id)) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+    };
+  }, [isOpen, post.id]);
 
   // Mobile: the whole render is delegated to the fullscreen article view
   // (horizontal reader). Returned after every hook above so no hook
