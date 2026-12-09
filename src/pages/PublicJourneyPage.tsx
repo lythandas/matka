@@ -17,10 +17,12 @@ import { useTranslation } from 'react-i18next';
 import { getDateFnsLocale } from '@/utils/date-locales';
 import { postAnchorId } from '@/utils/postHash';
 import { usePostHashLinks } from '@/hooks/usePostHashLinks';
+import { useCalendarNavigation } from '@/hooks/useCalendarNavigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import ShineCard from '@/components/ShineCard';
 import ViewToggle from '@/components/ViewToggle'; // Import ViewToggle
+import PostCalendarPanel from '@/components/PostCalendarPanel'; // Calendar navigation panel (parity with Index)
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -60,7 +62,7 @@ const PublicJourneyPage: React.FC = () => {
   // construction. Must sit above the loading/passphrase early returns (no
   // conditional hook). The fragment is client-side only: it survives the
   // passphrase gate and resolves once the posts are fetched.
-  const { highlightedPostId } = usePostHashLinks({
+  const { highlightedPostId, highlightPost, scrollToCard } = usePostHashLinks({
     posts,
     ready: !loading && !error && !showPassphraseForm,
     spyActive: viewMode !== 'map' && !isDetailDialogOpen,
@@ -70,6 +72,16 @@ const PublicJourneyPage: React.FC = () => {
       setSelectedPostIndex(index);
       setIsDetailDialogOpen(true);
     },
+  });
+
+  // Calendar navigation: same shared hook as Index — identical behaviour
+  // visitor/authenticated by construction (topmost-day tracking + day clicks).
+  const { currentDateKey, handleCalendarDateSelect } = useCalendarNavigation({
+    displayedPosts: posts,
+    viewMode,
+    setViewMode,
+    highlightPost,
+    scrollToCard,
   });
 
   const PASSPHRASE_STORAGE_KEY = `publicJourneyPassphrase_${publicLinkId}`;
@@ -388,6 +400,18 @@ const PublicJourneyPage: React.FC = () => {
               )
             )}
           </div>
+        )}
+
+        {/* Calendar navigation: fixed panel glued to this column's left edge
+            (desktop only, hidden below xl) — same placement as Index, the
+            wall stays centered. Parity rule: identical to the authenticated
+            view, rendered only when the journey has posts. */}
+        {posts.length > 0 && (
+          <PostCalendarPanel
+            posts={posts}
+            currentDateKey={currentDateKey}
+            onDateSelect={handleCalendarDateSelect}
+          />
         )}
       </main>
     );

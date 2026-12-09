@@ -4,6 +4,9 @@ import React, { useState, useCallback, useEffect } from 'react';
 import { Outlet, useOutletContext } from 'react-router-dom';
 import { Compass, Lock } from 'lucide-react';
 import AppFooter from './AppFooter';
+import { useIsMobile } from '@/hooks/use-mobile';
+import ScrollToTopButton from './ScrollToTopButton'; // Mobile: back-to-top
+import DraggableScrollbar from './DraggableScrollbar'; // Desktop: drag scrollbar
 import { useTranslation } from 'react-i18next';
 import { Journey } from '@/types'; // Import Journey type
 import { COLOR_SCHEMES } from '@/contexts/ColorSchemeContext';
@@ -20,6 +23,7 @@ interface PublicPageLayoutProps {
 
 const PublicPageLayout: React.FC<PublicPageLayoutProps> = () => {
   const { t } = useTranslation();
+  const isMobile = useIsMobile();
   const [currentJourney, setCurrentJourney] = useState<Journey | null>(null);
   const [currentIsProtected, setCurrentIsProtected] = useState<boolean>(false);
 
@@ -78,6 +82,10 @@ const PublicPageLayout: React.FC<PublicPageLayoutProps> = () => {
       </div>
 
       <AppFooter />
+
+      {/* Scroll helpers — same as AppLayout (authenticated): drag scrollbar
+          on desktop, back-to-top button on mobile. Parity rule #359. */}
+      {isMobile ? <ScrollToTopButton /> : <DraggableScrollbar />}
     </div>
   );
 };

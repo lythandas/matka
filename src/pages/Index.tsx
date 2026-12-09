@@ -44,8 +44,8 @@ import { showSuccess, showError } from '@/utils/toast'; // Import showSuccess an
 import ListPostCard from '@/components/ListPostCard'; // Import ListPostCard
 import PostActions from '@/components/PostActions'; // Import PostActions
 import PostCalendarPanel from '@/components/PostCalendarPanel'; // Calendar navigation panel
-import { dateKey } from '@/utils/postDates';
 import { postAnchorId } from '@/utils/postHash';
+import { useCalendarNavigation } from '@/hooks/useCalendarNavigation';
 
 const Index = () => {
   const { t } = useTranslation();
@@ -97,12 +97,10 @@ const Index = () => {
   const [isCreatePostDialogOpen, setIsCreatePostDialogOpen] = useState<boolean>(false); // State for the new post dialog
   const [mapRefreshKey, setMapRefreshKey] = useState(0); // New state to force map refresh
 
-  const [postIdToScrollTo, setPostIdToScrollTo] = useState<string | null>(null); // New state for scrolling
-
   // Calendar navigation (spec: 2026-11-27-calendar-post-navigation):
-  // day of the topmost visible post (follows the wall scroll). The
-  // highlight ring state lives in usePostHashLinks (shared with deep links).
-  const [currentDateKey, setCurrentDateKey] = useState<string | null>(null);
+  // currentDateKey + day clicks live in useCalendarNavigation (shared with the
+  // public journey view — identical behaviour by construction). The highlight
+  // ring state lives in usePostHashLinks (shared with deep links).
   // Controlled so the deep-link spy can suspend on the drafts tab (its cards
   // unmount there).
   const [activeTab, setActiveTab] = useState<string>('posts');
@@ -255,19 +253,67 @@ const Index = () => {
     }
   };
 
+  const sortedPosts = [...posts].sort((a, b) => {
+    const dateA = new Date(a.created_at).getTime();
+    const dateB = new Date(b.created_at).getTime();
+    return sortOrder === 'asc' ? dateA - dateB : dateB - dateA;
+  });
+
+  const sortedDrafts = [...drafts].sort((a, b) => {
+    const dateA = new Date(a.created_at).getTime();
+    const dateB = new Date(b.created_at).getTime();
+    return dateB - dateA; // Always newest first for drafts
+  });
+
+  const displayedPosts = sortedPosts;
+
+  // Deep links (#post= / #at=, spec: 2026-12-07-article-deep-links-design):
+  // arrival opens/scrolls to the target post, scroll-spy follows the
+  // topmost visible card, and the highlight ring is shared with the
+  // calendar flow (highlightPost). Resolution by id, never index — survives
+  // the SortToggle flip of displayedPosts.
+  const { highlightedPostId, highlightPost, scrollToCard } = usePostHashLinks({
+    posts: displayedPosts,
+    ready: !!selectedJourney && posts.length > 0,
+    spyActive: activeTab === 'posts' && viewMode !== 'map' && !isDetailDialogOpen,
+    spyScope: viewMode,
+    onOpenPost: (post, index) => {
+      // Force-open: deliberately bypasses handlePostClick (its mobile+grid
+      // branch jumps to the list view instead) — a shared #post= link opens
+      // the article, whatever the view or viewport.
+      setSelectedPostForDetail(post);
+      setSelectedPostIndex(index);
+      setIsDetailDialogOpen(true);
+    },
+  });
+  const hasPostsWithCoordinates = posts.some(post => post.coordinates);
+
+  // Calendar navigation: topmost-day tracking + day clicks + card jumps
+  // (shared hook with the public journey view — identical behaviour by
+  // construction).
+  const { currentDateKey, handleCalendarDateSelect, jumpToPost } = useCalendarNavigation({
+    displayedPosts,
+    viewMode,
+    setViewMode,
+    highlightPost,
+    scrollToCard,
+  });
+
+  // The highlight ring (1.6 s auto-clear) is owned by usePostHashLinks.
+
   const handlePostClick = useCallback((post: Post, index: number) => {
     // Mobile: the grid keeps the jump-to-post metaphor (switch to list
     // + scroll + highlight); from any other view (feed/list, map) a tap
     // opens the article view, same as desktop.
     if (isMobile && viewMode === 'grid') {
       setViewMode('list'); // Switch to list view
-      setPostIdToScrollTo(post.id); // Set post to scroll to
+      jumpToPost(post.id); // Set post to scroll to
     } else {
       setSelectedPostForDetail(post);
       setSelectedPostIndex(index);
       setIsDetailDialogOpen(true);
     }
-  }, [isMobile, viewMode]);
+  }, [isMobile, viewMode, jumpToPost]);
 
   const handleNextPost = () => {
     if (selectedPostIndex !== null && selectedPostIndex < displayedPosts.length - 1) {
@@ -315,112 +361,11 @@ const Index = () => {
     handlePostClick(post, index);
   }, [handlePostClick]);
 
-  // Effect to scroll to a specific post when postIdToScrollTo changes and viewMode is 'list'
-  useEffect(() => {
-    if (postIdToScrollTo && viewMode === 'list') {
-      const timer = setTimeout(() => {
-        const element = document.getElementById(`post-${postIdToScrollTo}`);
-        if (element) {
-          // Scroll the element into view
-          element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-          // Apply an offset to account for the fixed TopBar
-          // Assuming TopBar height is approximately 64px (from globals.css .sticky-calendar top value)
-          const topBarHeight = 64;
-          window.scrollBy(0, -topBarHeight - 16); // Add some extra padding, e.g., 16px
-
-          setPostIdToScrollTo(null); // Clear after scrolling
-        }
-      }, 100); // Small delay to ensure element is rendered and positioned
-      return () => clearTimeout(timer);
-    }
-  }, [postIdToScrollTo, viewMode, posts]); // Depend on posts to ensure they are rendered
-
   const handleLoadDraft = (draft: Post) => {
     // This function is now handled by CreatePostFormContent directly
     // When a draft is loaded, it should populate the form in the dialog
     showError(t('indexPage.loadDraftNotImplemented')); // Temporary message
   };
-
-  const sortedPosts = [...posts].sort((a, b) => {
-    const dateA = new Date(a.created_at).getTime();
-    const dateB = new Date(b.created_at).getTime();
-    return sortOrder === 'asc' ? dateA - dateB : dateB - dateA;
-  });
-
-  const sortedDrafts = [...drafts].sort((a, b) => {
-    const dateA = new Date(a.created_at).getTime();
-    const dateB = new Date(b.created_at).getTime();
-    return dateB - dateA; // Always newest first for drafts
-  });
-
-  const displayedPosts = sortedPosts;
-
-  // Deep links (#post= / #at=, spec: 2026-12-07-article-deep-links-design):
-  // arrival opens/scrolls to the target post, scroll-spy follows the
-  // topmost visible card, and the highlight ring is shared with the
-  // calendar flow (highlightPost). Resolution by id, never index — survives
-  // the SortToggle flip of displayedPosts.
-  const { highlightedPostId, highlightPost } = usePostHashLinks({
-    posts: displayedPosts,
-    ready: !!selectedJourney && posts.length > 0,
-    spyActive: activeTab === 'posts' && viewMode !== 'map' && !isDetailDialogOpen,
-    spyScope: viewMode,
-    onOpenPost: (post, index) => {
-      // Force-open: deliberately bypasses handlePostClick (its mobile+grid
-      // branch jumps to the list view instead) — a shared #post= link opens
-      // the article, whatever the view or viewport.
-      setSelectedPostForDetail(post);
-      setSelectedPostIndex(index);
-      setIsDetailDialogOpen(true);
-    },
-  });
-  const hasPostsWithCoordinates = posts.some(post => post.coordinates);
-
-  // Track the topmost visible post for the calendar's "current day" marker:
-  // the first card (in display order) whose bottom passes below the reading
-  // line — TopBar (~72px: py-4 + h-10 content) + ~24px margin, cf. mockup.
-  // Window scroll is throttled with requestAnimationFrame (spec, Decisions).
-  const READ_LINE_PX = 96;
-
-  useEffect(() => {
-    if (viewMode !== 'list') return; // list cards carry the `post-<id>` anchors
-    const compute = () => {
-      for (const post of displayedPosts) {
-        const element = document.getElementById(postAnchorId(post.id));
-        if (element && element.getBoundingClientRect().bottom > READ_LINE_PX) {
-          setCurrentDateKey(dateKey(post.created_at));
-          return;
-        }
-      }
-    };
-    let rafId = 0;
-    const onScroll = () => {
-      if (rafId) return;
-      rafId = requestAnimationFrame(() => {
-        rafId = 0;
-        compute();
-      });
-    };
-    compute(); // initial position: topmost post on load
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      if (rafId) cancelAnimationFrame(rafId);
-    };
-  }, [displayedPosts, viewMode]);
-
-  // Calendar date click: switch to list view if needed, then reuse the
-  // existing postIdToScrollTo effect (scrollIntoView + TopBar compensation).
-  // The current-day ring is set immediately; the confirmation scroll follows.
-  const handleCalendarDateSelect = useCallback((key: string, postId: string) => {
-    if (viewMode !== 'list') setViewMode('list');
-    setCurrentDateKey(key);
-    setPostIdToScrollTo(postId);
-    highlightPost(postId);
-  }, [viewMode, highlightPost]);
-
-  // The highlight ring (1.6 s auto-clear) is owned by usePostHashLinks.
 
   const canCreatePostUI = isAuthenticated && selectedJourney && (user?.id === selectedJourney.user_id || user?.isAdmin || journeyCollaborators.some(collab => collab.user_id === user?.id && collab.can_publish_posts));
   const canCreateJourneyUI = isAuthenticated;
