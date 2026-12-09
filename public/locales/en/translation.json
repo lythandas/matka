@@ -267,7 +267,8 @@
     "failedToEnterFullscreen": "Failed to enter full-screen mode.",
     "noMedia": "No media for this post.",
     "previousPost": "Previous Post",
-    "nextPost": "Next Post"
+    "nextPost": "Next Post",
+    "goToText": "Go to text"
   },
   "gridPostCard": {
     "untitledPost": "Untitled Post"

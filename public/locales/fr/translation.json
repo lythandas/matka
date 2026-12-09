@@ -150,7 +150,7 @@
     "manageJourney": "Gérer le voyage",
     "administration": "Administration",
     "toggleMenu": "Basculer le menu",
-  "noJourneys": "Aucun voyage",
+    "noJourneys": "Aucun voyage",
     "selectJourney": "Sélectionner un voyage",
     "createNewJourney": "Créer un nouveau voyage",
     "navigation": "Navigation"
@@ -267,7 +267,8 @@
     "failedToEnterFullscreen": "Échec de l'activation du mode plein écran.",
     "noMedia": "Aucun média pour cette publication.",
     "previousPost": "Publication précédente",
-    "nextPost": "Publication suivante"
+    "nextPost": "Publication suivante",
+    "goToText": "Aller au texte"
   },
   "gridPostCard": {
     "untitledPost": "Publication sans titre"

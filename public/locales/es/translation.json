@@ -267,7 +267,8 @@
     "failedToEnterFullscreen": "No se pudo activar el modo de pantalla completa.",
     "noMedia": "No hay medios para esta publicación.",
     "previousPost": "Publicación anterior",
-    "nextPost": "Siguiente publicación"
+    "nextPost": "Siguiente publicación",
+    "goToText": "Ir al texto"
   },
   "gridPostCard": {
     "untitledPost": "Publicación sin título"

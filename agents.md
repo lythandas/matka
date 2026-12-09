@@ -57,11 +57,21 @@ in `src/components/ui/` are not edited — wrap them instead).
     months, days outside the journey extent are disabled, days without posts
     are inert. Custom `Day` component (via `useDayRender`) adds the per-day
     `title`/`aria-label` (« date — n posts »).
-  - `src/pages/Index.tsx` — renders the panel (`key={journey.id}`) and tracks
-    the topmost visible post: window `scroll` throttled by rAF, reading line
-    at 96px (real TopBar ~72px + margin); the anchor on date click reuses the
-    existing `postIdToScrollTo` effect (list-view switch first, then scroll +
-    ~1.6 s `ring-primary` highlight on the card, timer reset on re-click).
+  - `src/hooks/useCalendarNavigation.ts` — shared calendar wiring (pattern of
+    `usePostHashLinks`): topmost-visible-post tracking (window `scroll`
+    throttled by rAF, reading line at 96px), day-click handler (list-view
+    switch first, then scroll + ~1.6 s `ring-primary` highlight via
+    `highlightPost` from usePostHashLinks) and `jumpToPost` (mobile grid tap
+    on Index). Used by **Index AND PublicJourneyPage** — parity by
+    construction. The scroll itself is `scrollToCard` from usePostHashLinks
+    (computed position + measured sticky header): the previous
+    `scrollIntoView({smooth})` + immediate `window.scrollBy` combo cancelled
+    itself in Chrome and never scrolled (fixed 2026-12-09).
+  - `src/pages/Index.tsx` renders the panel (`key={journey.id}`, posts > 0);
+    `src/pages/PublicJourneyPage.tsx` renders it identically on the public
+    journey view (posts > 0). `PublicPageLayout` also renders the scroll
+    helpers (`DraggableScrollbar` desktop / `ScrollToTopButton` mobile), same
+    as `AppLayout`.
   - **Auto-switch of the displayed month** only on a genuine month change of
     the current day (effect keyed on the current day's month, not on the
     displayed month) — manual chevron browsing is never parasited, no timer.
@@ -74,6 +84,10 @@ in `src/components/ui/` are not edited — wrap them instead).
 
 ## Checks
 
+- `html { scrollbar-gutter: stable }` in `src/globals.css` (2026-12-09): keeps
+  the viewport scrollbar gutter reserved so Radix dialog scroll locks
+  (react-remove-scroll) don't shift fixed panels (calendar, drag scrollbar).
+  Never remove; measured fix (Chrome): 7.5/15px shift → 0.
 - `npm run check:layout` — unit-checks `mediaLayout` geometry via
   `scripts/check-media-layout.mjs`.
 - `npm run check:dates` — unit-checks `postDates` grouping via
@@ -504,3 +518,37 @@ and ManageAccountDialog — it overlapped the top-bar publish/save button.
   rootMargin measured once per observer lifetime (stale on resize); spec
   scroll-suppression during arrival smooth-scroll not implemented (plan
   divergence, harmless intermediate #at= writes).
+
+## v2.3.0 — desktop article view: photo-first navigation (halves click, no chevrons)
+
+- **Stage = FIXED frame** `min(90vw,1720px) × 78vh` (was photo-sized 78vw×64vh
+  → 84vw×72vh → final): the photo (and video) is `object-contain` inside it,
+  letterboxing shows the blurred backdrop, and the overlays never move when
+  the photo's aspect ratio changes. The photo's REAL contained rect is
+  computed in JS (`reportImageRect`, from natural size; followed on resize
+  and media load; identity guard against the React #185 setState loop) and
+  carried in `photoRect` (stage-relative).
+- **Photo navigation without chevrons** (chevron/band/crescent designs were
+  explored in `docs/mockups/photo-nav-*.html` and abandoned — final directive:
+  no visible affordance): a transparent click zone covers the photo's real
+  rect — RIGHT half = next photo, LEFT half = previous; past the carousel's
+  ends the same click continues to the adjacent article (linear, no wrap —
+  keyboard-identical semantics). The zone renders BEFORE the zoom button and
+  the segments so they keep their own clicks. Single-photo articles: the
+  click still chains articles (parity with the keyboard).
+- **Zoom button** sits on the photo's top-right corner (real rect, not the
+  frame's). **Zoom layer** (CSS fullscreen, original full-res): the carousel
+  stays alive there — same halves click on the image + story-like segments at
+  the bottom (stopPropagation, backdrop click closes); article chaining from
+  the zoom closes it via the `[isOpen, post.id]` reset effect.
+- **Keyboard**: ← → run the carousel then chain articles (rewind to the
+  immersive screen, active in the zoom layer too); ↑ ↓ alternate between the
+  two screens (↓ = one viewport = start of the reading column, same target as
+  the clickable bouncing down arrow; both `preventDefault` ONLY when they
+  act — mid-text the arrows keep their native scroll — and both swallowed
+  while the zoom layer is open). On the reading column ← → are disabled
+  (carousel nav is a stage concern).
+- Photo index + zoom reset on `[isOpen, post.id]` (index could point past a
+  shorter carousel after overflow navigation); next photo preloaded for a
+  crossfade. Mobile view untouched (its own swipe/tap semantics, see its
+  section). `goToText` i18n key added to the 4 locales.
