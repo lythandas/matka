@@ -469,3 +469,38 @@ and ManageAccountDialog — it overlapped the top-bar publish/save button.
 - Prod deploy (tamerlan, user-driven): `docker compose pull && up -d`,
   then paste the two URLs (key included) in AdminPage → Cartes; the
   MAP_TILES_KEY line can be dropped from the stack .env.
+
+## v2.1.0 — article deep links (#post= / #at=)
+
+- Sharing is URL-fragment only (explicit choice: no share button). Two forms:
+  `#post=<uuid>` while an article is open, `#at=<uuid>` for the current scroll
+  position in the feed. Resolution is UUID-only; an unknown UUID is silently
+  ignored. "Copy the address bar" IS the share mechanism.
+- One shared hook, `src/hooks/usePostHashLinks.ts`, wired identically into
+  Index (private timeline) and PublicJourneyPage (visitor) — same behavior
+  authenticated vs visitor, mobile and desktop. Cards carry `post-<uuid>`
+  anchors (list + grid, both pages; helper `postAnchorId` in `src/utils/postHash.ts`).
+- Dialog/article open: the fragment rides the EXISTING mobile history entry
+  (single pushState per open in MobileArticleView, fragment added on top);
+  article→article navigation updates the fragment via `replaceState` only.
+  PostDetailDialog must NEVER get `key={post.id}` (would remount and create a
+  second history entry). On close the fragment is stripped (desktop) /
+  restored to pre-open hash via back (mobile).
+- Scroll-spy: IntersectionObserver, topmost card = FIRST card in display
+  order still intersecting (NOT max ratio — ratios go stale between
+  threshold crossings), rootMargin compensates the sticky header, observer
+  rebuilt on list↔grid switch (`spyScope`), suspended while an article is
+  open, on the drafts tab (Index) and in map view.
+- Check: `npm run check:deeplinks` (contract tests for postHash util, incl.
+  topmost-by-display-order). Live smoke harness (29 scenarios, public+index,
+  desktop+mobile, CDP chrome headless, no screenshots): kept in the SDD
+  workspace `.superpowers/sdd/2026-12-08-article-deep-links/deeplinks-smoke.mjs`
+  (not committed — relies on local docker stack + real DB data). Note for
+  reruns: the backend rate-limits /api to 100/min — the harness throttles
+  via x-ratelimit headers before each page load.
+- Follow-ups (review 2026-12-09, non-blocking): `#post=` residue on mobile
+  close when spy is inactive (map view/drafts tab); arrival `ready` gate
+  does not resolve-and-clean on empty/errored journeys; header height for
+  rootMargin measured once per observer lifetime (stale on resize); spec
+  scroll-suppression during arrival smooth-scroll not implemented (plan
+  divergence, harmless intermediate #at= writes).

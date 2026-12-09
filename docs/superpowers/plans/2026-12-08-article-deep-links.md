@@ -43,7 +43,7 @@
   - `postAnchorId(postId: string): string` — retourne `post-${postId}`.
   - `parsePostHash(hash: string): { kind: "post" | "at"; postId: string } | null` — accepte `#post=<id>` et `#at=<id>` (préfixe et kind en minuscules exactement, id non vide) ; tout le reste → `null`.
   - `buildPostHash(kind: "post" | "at", postId: string): string` — retourne `#post=<id>` / `#at=<id>`.
-  - `pickTopVisibleCard(ratios: ReadonlyMap<string, number>): string | null` — id de la carte au ratio maximal ; `null` si map vide ou tous les ratios à 0.
+  - `pickTopVisibleCard(ratios: ReadonlyMap<string, number>): string | null` — id de la carte au ratio maximal ; `null` si map vide ou tous les ratios à 0. **[Divergence résolue en Task 7 :]** le live check a montré que les ratios gèlent entre franchissements de threshold (`threshold: 0` ne re-notifie que les entrées/sorties) — le contrat final (commit febf5b7, le check script fait autorité) est « première carte en ordre d'affichage encore intersectante », via un set de visibilité maintenu exact par les callbacks, avec rootMargin compensant le header sticky.
 - Les tasks 3–6 consomment ces quatre fonctions via `import { … } from "@/utils/postHash"` (check script via `../node_modules/.cache/post-hash.mjs`).
 
 - [ ] **Step 1: Écrire le check script en échec**
@@ -161,7 +161,7 @@ Refs internes : `arrivalHandledRef` (une seule consommation par chargement de pa
 
 - [ ] **Step 2: Implémenter le hook — scroll-spy**
 
-Effect `[spyActive, postsIdsKey]` (postsIdsKey = `posts.map(p => p.id).join(",")`), avec condition interne `if (!spyActive || !arrivalHandledRef.current) return` — le spy ne s'active qu'après la consommation du hash d'arrivée (Review Focus n°2 ; une ref ne va pas dans le tableau de dépendances, elle se lit dans le corps). IntersectionObserver root par défaut (les deux pages scrollent le window — audit §5) ; observer `getElementById(postAnchorId(p.id))` pour chaque post (élément absent → ignorer : onglet drafts démonté, vue map). Map interne `postId → intersectionRatio` (0 si `!isIntersecting`) ; à chaque callback : `pickTopVisibleCard` → si l'id a changé, `history.replaceState(null, "", buildPostHash("at", id))`. Cleanup : disconnect. Le hash ne change pas si la carte la plus visible ne change pas.
+Effect `[spyActive, postsIdsKey]` (postsIdsKey = `posts.map(p => p.id).join(",")`), avec condition interne `if (!spyActive || !arrivalHandledRef.current) return` — le spy ne s'active qu'après la consommation du hash d'arrivée (Review Focus n°2 ; une ref ne va pas dans le tableau de dépendances, elle se lit dans le corps). IntersectionObserver root par défaut (les deux pages scrollent le window — audit §5) ; observer `getElementById(postAnchorId(p.id))` pour chaque post (élément absent → ignorer : onglet drafts démonté, vue map). Set interne des cartes intersectantes (maintenu exact par entrées/sorties — voir divergence Task 1) ; à chaque callback : `pickTopVisibleCard` (topmost en ordre d'affichage) → si l'id a changé, `history.replaceState(null, "", buildPostHash("at", id))`. Cleanup : disconnect. Le hash ne change pas si la carte la plus visible ne change pas.
 
 - [ ] **Step 3: Vérifier**
 

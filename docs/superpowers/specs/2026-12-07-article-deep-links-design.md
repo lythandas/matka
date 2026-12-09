@@ -19,7 +19,7 @@ Pouvoir partager un lien vers un article précis, ou vers un endroit du fil, san
 - **Ouverture d'article** : le fragment devient `#post=<uuid>`.
   - Desktop (dialog Radix, aucune manipulation d'historique existante) : `replaceState` à l'ouverture, `replaceState` à chaque changement d'article (chevrons, clavier ←/→), suppression du fragment à la fermeture.
   - Mobile : `MobileArticleView` pousse déjà UNE entrée `history.pushState({matkaArticleView:true}, "")` à l'ouverture et la consomme par `history.back()` (✕ ou retour Android). On **réutilise cette unique entrée** en lui passant l'URL `#post=<uuid>` au push, puis `replaceState` (jamais push) à chaque changement d'article — l'invariant « pas de nouvelle entrée par article » est respecté, aucun `popstate` parasite (le listener existant ferme la vue sur tout popstate). À la fermeture, le `history.back()` existant retombe sur l'URL pré-ouverture (sans `#post=`) : rien à nettoyer.
-- **Scroll-spy du fil** : IntersectionObserver (root = viewport — les deux pages scrollent le window, aucun conteneur interne) sur les cartes du fil ; la carte la plus visible fixe `#at=<uuid>` via `replaceState` (throttle léger). Actif en vues liste et grille, suspendu pendant qu'un article est ouvert (le fil est de toute façon figé par le scroll-lock), sans effet en vue carte. Suspendu aussi pendant un scroll programmatique d'arrivée.
+- **Scroll-spy du fil** : IntersectionObserver (root = viewport — les deux pages scrollent le window, aucun conteneur interne) sur les cartes du fil ; la carte courante = la PREMIÈRE carte en ordre d'affichage encore intersectante (choix d'implémentation v2.1.0 : les ratios IO gèlent entre franchissements de threshold — max-ratio sélectionnait une carte plus basse que la carte réellement lue ; un set de visibilité maintenu par entrées/sorties est toujours exact, et rootMargin compense le header sticky) fixe `#at=<uuid>` via `replaceState` (throttle léger). Actif en vues liste et grille, suspendu pendant qu'un article est ouvert (le fil est de toute façon figé par le scroll-lock), sans effet en vue carte. Suspendu aussi pendant un scroll programmatique d'arrivée.
 
 ### Lecture du hash (arrivée sur la page)
 
@@ -42,5 +42,5 @@ Pouvoir partager un lien vers un article précis, ou vers un endroit du fil, san
 ## Appels faits (non discutés, à vérifier en review)
 
 - Arrivée `#post=` : le fil est aussi positionné sur la carte (post-close au bon endroit).
-- Scroll-spy : throttle par rAF, hash inchangé si la carte la plus visible ne change pas.
+- Scroll-spy : throttle par rAF, hash inchangé si la carte courante (topmost en ordre d'affichage) ne change pas.
 - Vue carte : pas de mise à jour du hash (pas de cartes).

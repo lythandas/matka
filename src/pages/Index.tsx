@@ -387,7 +387,7 @@ const Index = () => {
     if (viewMode !== 'list') return; // list cards carry the `post-<id>` anchors
     const compute = () => {
       for (const post of displayedPosts) {
-        const element = document.getElementById(`post-${post.id}`);
+        const element = document.getElementById(postAnchorId(post.id));
         if (element && element.getBoundingClientRect().bottom > READ_LINE_PX) {
           setCurrentDateKey(dateKey(post.created_at));
           return;
