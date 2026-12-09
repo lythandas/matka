@@ -622,6 +622,15 @@
     @apply border-border;
   }
 
+  html {
+    /* Always reserve the vertical scrollbar gutter: when a Radix dialog locks
+       the body (react-remove-scroll sets overflow:hidden), the viewport no
+       longer widens by the scrollbar width, so fixed-position elements
+       (calendar panel, drag scrollbar) anchored in %/vw don't shift right.
+       Measured fix (Chrome, real scrollbars): shift 7.5/15px → 0px. */
+    scrollbar-gutter: stable;
+  }
+
   body {
     @apply bg-background text-foreground;
   }
