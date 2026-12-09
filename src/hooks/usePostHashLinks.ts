@@ -144,5 +144,5 @@ export function usePostHashLinks({ posts, ready, spyActive, spyScope, onOpenPost
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spyActive, postsIdsKey, spyScope, arrivalResolved]);
 
-  return { highlightedPostId, highlightPost };
+  return { highlightedPostId, highlightPost, scrollToCard };
 }
