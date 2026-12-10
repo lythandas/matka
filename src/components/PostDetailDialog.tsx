@@ -556,17 +556,19 @@ const PostDetailDialog: React.FC<PostDetailDialogProps> = ({
                 {image ? (
                   ghost ? (
                     // Static first photo — it was on screen a moment ago,
-                    // its bitmap is cached and renders instantly.
+                    // its bitmap is cached and renders instantly. It must
+                    // NOT report its rect: during the dissolve the LIVE
+                    // layer reports the new article's rect too, and with
+                    // two cached reporters of DIFFERENT aspect ratios each
+                    // render flips photoRect between the two values — an
+                    // infinite setState loop (React #185, prod incident
+                    // 2026-12-10). The ghost's overlays are static anyway;
+                    // photoRect keeps the old article's rect until the new
+                    // photo decodes, exactly like before the fixed frame.
                     <img
                       src={pDisplaySrc}
                       alt={p.title || t('common.postImage')}
                       className="absolute inset-0 w-full h-full object-contain rounded-lg"
-                      ref={(img) => {
-                        if (img && img.complete && img.naturalWidth > 0) {
-                          reportImageRect(img.naturalWidth, img.naturalHeight);
-                        }
-                      }}
-                      onLoad={(e) => reportImageRect(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)}
                     />
                   ) : (
                     // key={post.id}: remounted on article change so the

@@ -552,3 +552,25 @@ and ManageAccountDialog — it overlapped the top-bar publish/save button.
   shorter carousel after overflow navigation); next photo preloaded for a
   crossfade. Mobile view untouched (its own swipe/tap semantics, see its
   section). `goToText` i18n key added to the 4 locales.
+
+## v2.3.1 — fix crash React #185 at photo→article overflow (prod incident 2026-12-10)
+
+- Symptom (prod, v2.3.0): running through all photos of a post then chaining
+  to the next article crashed the dialog — Minified React error #185 + a
+  cascade `Cannot read properties of undefined (reading '_leaflet_pos')`
+  (React teardown under Leaflet; MapComponent itself cleans up fine with
+  map.remove()).
+- Root cause, reproduced locally and on prod: at article chaining the ghost
+  layer (leaving article) AND the live StagePhoto both carried
+  reportImageRect; with both bitmaps already cached (idle card preloader)
+  and different aspect ratios, each render flipped photoRect between the
+  two rects — the identity guard only skips SAME values, so two opposing
+  writers = infinite setState loop (#185). Local data never showed it
+  because all local photos share the 3:2 ratio (identical rects).
+- Fix: the ghost's static img no longer reports its rect (no ref/onLoad) —
+  photoRect keeps the previous article's rect until the new photo decodes,
+  like pre-fixed-frame behavior. Single writer = stable.
+- Repro data used then removed: portrait (2:3) test post in the local DB +
+  uploads file, deleted after validation. Roundtrips portrait↔3:2, full
+  walk through all posts, halves click, zoom: all green, zero console
+  errors.
