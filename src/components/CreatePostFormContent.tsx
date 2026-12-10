@@ -626,11 +626,6 @@ const CreatePostFormContent: React.FC<CreatePostFormContentProps> = ({
                 </Button>
               </div>
             ))}
-            {isUploadingMedia && uploadProgress && (
-              <div className="mt-1">
-                <UploadProgressBar state={uploadProgress} />
-              </div>
-            )}
             {coordinates && (
               <div className="relative">
                 <p className="text-sm text-muted-foreground text-center mb-2">
@@ -648,6 +643,11 @@ const CreatePostFormContent: React.FC<CreatePostFormContentProps> = ({
                 </Button>
               </div>
             )}
+          </div>
+        )}
+        {isUploadingMedia && uploadProgress && (
+          <div className="mb-4">
+            <UploadProgressBar state={uploadProgress} />
           </div>
         )}
 

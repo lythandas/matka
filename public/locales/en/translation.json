@@ -284,6 +284,7 @@
     "uploadMedia": "Upload Media",
     "getLocation": "Get Location",
     "post": "Post",
+    "uploadingMedia": "Uploading...",
     "noJourneysYet": "You don't have any journeys yet!",
     "startByCreatingJourney": "Start by creating your first journey.",
     "loadingJourneys": "Loading journeys...",

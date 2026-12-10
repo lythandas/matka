@@ -284,6 +284,7 @@
     "uploadMedia": "Medien hochladen",
     "getLocation": "Standort abrufen",
     "post": "Posten",
+    "uploadingMedia": "Wird hochgeladen...",
     "noJourneysYet": "Sie haben noch keine Reisen!",
     "startByCreatingJourney": "Beginnen Sie mit der Erstellung Ihrer ersten Reise.",
     "loadingJourneys": "Reisen werden geladen...",

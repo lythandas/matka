@@ -284,6 +284,7 @@
     "uploadMedia": "Télécharger des médias",
     "getLocation": "Obtenir la position",
     "post": "Publier",
+    "uploadingMedia": "Téléchargement...",
     "noJourneysYet": "Vous n'avez pas encore de voyages !",
     "startByCreatingJourney": "Commencez par créer votre premier voyage.",
     "loadingJourneys": "Chargement des voyages...",
