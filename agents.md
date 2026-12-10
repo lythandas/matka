@@ -598,3 +598,32 @@ and ManageAccountDialog — it overlapped the top-bar publish/save button.
   picker now preserves it — to confirm from a phone on first occasion.
   Reminder: originals served by `/uploads` keep full EXIF GPS in the clear
   on public journeys (pre-existing, unaddressed).
+
+## Barre de progression d'upload (branche upload-progress, 2026-12-10)
+
+- Feature: remplacement du texte « Téléchargement... » figé par une barre de
+  progression réelle (octets réellement envoyés, XHR `upload.onprogress`),
+  agrégée sur tout le lot, avec « photo 2/5 · 42 % » puis « Traitement... »
+  quand le corps est parti mais que le serveur transcode (sharp/HEIC). Pas de
+  vitesse ni d'ETA (directive utilisateur). Même barre desktop/mobile sur les
+  3 surfaces: CreatePostFormContent, EditPostDialog (desktop + mobile),
+  ManageAccountDialog (image de profil).
+- Implementation (frontend only, zéro changement backend — le corps de
+  requête JSON base64 est inchangé): driver partagé
+  `src/utils/upload.ts` (`uploadMediaWithProgress`, `uploadMediaFile`,
+  `aggregateProgress`, `fileToBase64`) qui remplace les 3 copies inline du
+  FileReader+fetch; composant `src/components/UploadProgressBar.tsx`
+  (radix Progress h-2); clés i18n `common.uploadFileOf` +
+  `common.processingMedia` (4 locales).
+- Check: `npm run check:uploads` (pattern check-* existant, esbuild --bundle
+  car le driver importe ../config/api; le --bundle inline les imports que node
+  ne saurait pas résoudre depuis node_modules/.cache). Fait partie des gates
+  de merge.
+- Design doc: `docs/superpowers/specs/2026-12-10-upload-progress-design.md`,
+  plan: `docs/superpowers/plans/2026-12-10-upload-progress.md`.
+- Validated: tsc, 6 check:*, integration test du driver contre la vraie stack
+  locale (branche sur :8081, `docker compose -p matka-uploadprogress`,
+  override db sans ports + app 8081:8080) — requête acceptée, séquence
+  d'états 0→…→100→processing, mediaInfo parsé. Rendu visuel en navigateur à
+  valider par l'utilisateur (http://localhost:8081, user progresstest/
+  test1234, compte admin créé pour l'occasion — à nettoyer ou garder).
