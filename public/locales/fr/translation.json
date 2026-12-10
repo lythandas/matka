@@ -8,6 +8,8 @@
     "cancel": "Annuler",
     "saveChanges": "Sauvegarder les modifications",
     "uploading": "Téléchargement...",
+    "uploadFileOf": "Média {{current}}/{{total}}",
+    "processingMedia": "Traitement...",
     "loading": "Chargement...",
     "error": "Erreur",
     "success": "Succès",
