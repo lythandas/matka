@@ -627,3 +627,9 @@ and ManageAccountDialog — it overlapped the top-bar publish/save button.
   d'états 0→…→100→processing, mediaInfo parsé. Rendu visuel en navigateur à
   valider par l'utilisateur (http://localhost:8081, user progresstest/
   test1234, compte admin créé pour l'occasion — à nettoyer ou garder).
+- Post-revue live (utilisateur, :8081): la barre desktop du formulaire de
+  création était dans le conteneur aperçu (vide au premier upload) → jamais
+  rendue; déplacée top-level (28b3050). Clé indexPage.uploadingMedia
+  manquante (bouton affichait le code brut) ajoutée aux 4 locales — bug
+  préexistant. Sur localhost l'upload est instantané: la barre se valide au
+  throttle DevTools ou en vraie connexion mobile.
