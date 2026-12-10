@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Loader2, Save, X, XCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { showError, showSuccess } from '@/utils/toast';
-import { uploadMediaWithProgress, UploadProgressState } from '@/utils/upload';
+import { uploadMediaWithProgress, UploadProgressState, UploadError } from '@/utils/upload';
 import { UploadProgressBar } from '@/components/UploadProgressBar';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -100,7 +100,8 @@ const ManageAccountDialog: React.FC<ManageAccountDialogProps> = ({ isOpen, onClo
       showSuccess(t('common.successProfileImageUpload'));
     } catch (error) {
       console.error('Error uploading image:', error);
-      showError((error as Error).message || t('common.errorUploadingImage'));
+      const message = error instanceof UploadError ? error.serverMessage : (error as Error).message;
+      showError(message || t('common.errorUploadingImage'));
       setSelectedFile(null);
       setProfileImageUrl(currentUser.profile_image_url);
       setLocalPreviewUrl(null);

@@ -17,6 +17,26 @@ export interface UploadProgressState {
 }
 
 /**
+ * Localized-error contract between the driver and the upload surfaces: the
+ * driver never hardcodes user-facing English — it reports a code, plus the
+ * backend's `message` when the server sent one; the surfaces map the code to
+ * a translated string and prefer `serverMessage` when present.
+ */
+export type UploadErrorCode = 'read' | 'network' | 'upload-failed' | 'bad-response';
+
+export class UploadError extends Error {
+  readonly code: UploadErrorCode;
+  readonly serverMessage?: string;
+
+  constructor(code: UploadErrorCode, serverMessage?: string) {
+    super(serverMessage ?? code);
+    this.name = 'UploadError';
+    this.code = code;
+    this.serverMessage = serverMessage;
+  }
+}
+
+/**
  * Aggregate progress of a sequential upload. `loaded` counts request-body
  * bytes of the current file — the JSON body carries the file as base64
  * (~1.33x bigger), so the current file's contribution is capped at its real
@@ -51,19 +71,45 @@ export function fileToBase64(file: File): Promise<string> {
 }
 
 /**
- * POST one file to /media/upload-media via XHR. `onProgress` receives
- * (loaded, total) body bytes while uploading. Non-2xx responses reject with
- * the backend's `message` when the body parses as JSON, a generic error
- * otherwise (e.g. an HTML 502 page from a proxy must not crash on .json()).
+ * Parse an XHR response body without ever throwing: responseType 'json'
+ * yields an object or null, but a string body (quirky proxies, old Safari)
+ * must not crash the onload handler — a throw there would leave the promise
+ * pending forever and the upload UI stuck.
  */
-export function uploadMediaFile(params: {
+function parseBody(raw: unknown): Record<string, unknown> | null {
+  if (raw && typeof raw === 'object') return raw as Record<string, unknown>;
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+export interface UploadFileParams {
   token: string | null;
   fileBase64: string;
   fileType: string;
   isProfileImage: boolean;
+  /** Byte-level progress of the request body being sent. */
   onProgress?: (loaded: number, total: number) => void;
-}): Promise<{ mediaInfo: MediaInfo }> {
-  const { token, fileBase64, fileType, isProfileImage, onProgress } = params;
+  /** Body fully sent, server still processing (sharp/HEIC transcode). */
+  onBodySent?: () => void;
+}
+
+/**
+ * POST one file to /media/upload-media via XHR. `onProgress` receives
+ * (loaded, total) body bytes while uploading; `onBodySent` fires when the
+ * body is complete but the response has not arrived — that is the window
+ * where the server transcodes and the UI should show "Traitement…".
+ * Non-2xx responses reject with an UploadError carrying the backend's
+ * `message` when the body parses as JSON (a 502 HTML page must not crash).
+ */
+export function uploadMediaFile(params: UploadFileParams): Promise<{ mediaInfo: MediaInfo }> {
+  const { token, fileBase64, fileType, isProfileImage, onProgress, onBodySent } = params;
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `${API_BASE_URL}/media/upload-media`);
@@ -73,50 +119,70 @@ export function uploadMediaFile(params: {
     xhr.upload.onprogress = (e) => {
       if (onProgress && e.lengthComputable) onProgress(e.loaded, e.total);
     };
-    xhr.onerror = () => reject(new Error('Network error during upload.'));
+    xhr.upload.onload = () => onBodySent?.();
+    xhr.onerror = () => reject(new UploadError('network'));
     xhr.onload = () => {
+      const body = parseBody(xhr.response);
       if (xhr.status >= 200 && xhr.status < 300) {
-        const data = typeof xhr.response === 'string' ? JSON.parse(xhr.response) : xhr.response;
-        resolve({ mediaInfo: data.mediaInfo });
+        const mediaInfo = body?.mediaInfo as MediaInfo | undefined;
+        if (mediaInfo) resolve({ mediaInfo });
+        else reject(new UploadError('bad-response'));
       } else {
-        const body = typeof xhr.response === 'string' ? JSON.parse(xhr.response) : xhr.response;
-        reject(new Error(body?.message || 'Failed to upload media.'));
+        const message = typeof body?.message === 'string' ? body.message : undefined;
+        reject(new UploadError('upload-failed', message));
       }
     };
     xhr.send(JSON.stringify({ fileBase64, fileType, isProfileImage }));
   });
 }
 
+export interface UploadBatchOptions {
+  token: string | null;
+  isProfileImage: boolean;
+  onState: (s: UploadProgressState) => void;
+  /** Test seam: file → base64 (defaults to fileToBase64). */
+  readFile?: (file: File) => Promise<string>;
+  /** Test seam: transport (defaults to uploadMediaFile). */
+  sendFile?: (params: UploadFileParams) => Promise<{ mediaInfo: MediaInfo }>;
+}
+
 /**
  * Upload `files` sequentially (order preserved) and report aggregated
- * progress through `onState`. Emits `uploading` states as bytes go out, then
- * a `processing` state once a file's body is fully sent but the server (sharp
- * / HEIC transcode) has not answered yet. Resolves with the uploaded
- * MediaInfo[] in input order.
+ * progress through `onState`. Emits an immediate `uploading 0` state (no
+ * blank between the click and the first bar while a big photo is read),
+ * `uploading` states as bytes go out, then a `processing` state the moment a
+ * file's body is fully sent but the server (sharp/HEIC transcode) has not
+ * answered yet. Resolves with the uploaded MediaInfo[] in input order.
+ * Local failures reject with UploadError; the surfaces localize them.
  */
 export async function uploadMediaWithProgress(
   files: File[],
-  opts: { token: string | null; isProfileImage: boolean; onState: (s: UploadProgressState) => void },
+  opts: UploadBatchOptions,
 ): Promise<MediaInfo[]> {
-  const { token, isProfileImage, onState } = opts;
+  const { token, isProfileImage, onState, readFile = fileToBase64, sendFile = uploadMediaFile } = opts;
   const sizes = files.map((f) => f.size);
+  onState(aggregateProgress(sizes, 0, 0, 'uploading'));
   const results: MediaInfo[] = [];
   for (let i = 0; i < files.length; i++) {
     const file = files[i];
-    const base64 = await fileToBase64(file);
+    let fileBase64: string;
+    try {
+      fileBase64 = await readFile(file);
+    } catch (error) {
+      console.error('FileReader error:', error);
+      throw new UploadError('read');
+    }
     onState(aggregateProgress(sizes, i, 0, 'uploading'));
-    const { mediaInfo } = await uploadMediaFile({
+    const { mediaInfo } = await sendFile({
       token,
-      fileBase64: base64,
+      fileBase64,
       fileType: file.type,
       isProfileImage,
-      onProgress: (loaded, total) => {
-        // The body is ~1.33x the file (base64); aggregateProgress caps the
-        // current file's contribution at its real size.
-        onState(aggregateProgress(sizes, i, loaded, 'uploading'));
-      },
+      // The body is ~1.33x the file (base64); aggregateProgress caps the
+      // current file's contribution at its real size.
+      onProgress: (loaded) => onState(aggregateProgress(sizes, i, loaded, 'uploading')),
+      onBodySent: () => onState(aggregateProgress(sizes, i, sizes[i], 'processing')),
     });
-    onState(aggregateProgress(sizes, i, sizes[i], 'processing'));
     results.push(mediaInfo);
   }
   return results;

@@ -20,7 +20,7 @@ import MapComponent from './MapComponent';
 import { API_BASE_URL } from '@/config/api';
 import { MAX_CONTENT_FILE_SIZE_BYTES, SUPPORTED_MEDIA_TYPES } from '@/config/constants';
 import { firstPhotoGps } from '@/utils/exifGps';
-import { uploadMediaWithProgress, UploadProgressState } from '@/utils/upload';
+import { uploadMediaWithProgress, UploadProgressState, UploadError } from '@/utils/upload';
 import { UploadProgressBar } from '@/components/UploadProgressBar';
 import { Post, MediaInfo, JourneyCollaborator } from '@/types';
 import LocationSearch from './LocationSearch';
@@ -89,7 +89,8 @@ const EditPostDialog: React.FC<EditPostDialogProps> = ({ isOpen, onClose, post, 
       showSuccess(t('common.mediaUploadedSuccessfully'));
     } catch (error) {
       console.error('Error uploading media:', error);
-      showError((error as Error).message || t('common.failedToUploadMediaGeneric'));
+      const message = error instanceof UploadError ? error.serverMessage : (error as Error).message;
+      showError(message || t('common.failedToUploadMediaGeneric'));
       setNewlySelectedFiles([]);
       setLocalPreviewUrls([]);
     } finally {
