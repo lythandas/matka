@@ -598,3 +598,16 @@ and ManageAccountDialog — it overlapped the top-bar publish/save button.
   picker now preserves it — to confirm from a phone on first occasion.
   Reminder: originals served by `/uploads` keep full EXIF GPS in the clear
   on public journeys (pre-existing, unaddressed).
+- Post-ship diagnosis (2026-12-10, prod test from Android/Firefox): photo
+  taken with the phone camera, GPS visible in the gallery, but the uploaded
+  original reached the server as a JPEG with NO EXIF at all. Root cause:
+  **Android OS-level redaction** — an app reading photos through MediaStore
+  gets unredacted EXIF only with the `ACCESS_MEDIA_LOCATION` manifest
+  permission, which browsers (Firefox AND Chrome) deliberately don't hold
+  (Firefox bug 2029620). The bytes are stripped before the page's JS sees
+  them, so nothing client- or server-side can recover it. Decision: keep
+  the feature as-is (works on desktop and any raw-file path), no code
+  change. Working paths on Android: pick the file via the "File" browser
+  (`DCIM/Camera`) instead of the Gallery option, or an original downloaded
+  from Immich / any document provider serving raw bytes; the composer's
+  "Ma position" (browser geolocation) is unaffected. iOS still untested.
