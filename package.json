@@ -14,7 +14,8 @@
     "check:dates": "esbuild src/utils/postDates.ts --format=esm --outfile=node_modules/.cache/post-dates.mjs --log-level=error && node scripts/check-post-dates.mjs",
     "check:thumbs": "esbuild src/utils/mediaUrls.ts --format=esm --outfile=node_modules/.cache/thumb-urls.mjs --log-level=error && node scripts/check-thumb-urls.mjs",
     "check:gestures": "esbuild src/utils/articleGestures.ts --format=esm --outfile=node_modules/.cache/article-gestures.mjs --log-level=error && node scripts/check-article-gestures.mjs",
-    "check:deeplinks": "esbuild src/utils/postHash.ts --format=esm --outfile=node_modules/.cache/post-hash.mjs --log-level=error && node scripts/check-post-hash.mjs"
+    "check:deeplinks": "esbuild src/utils/postHash.ts --format=esm --outfile=node_modules/.cache/post-hash.mjs --log-level=error && node scripts/check-post-hash.mjs",
+    "check:uploads": "esbuild src/utils/upload.ts --bundle --format=esm --outfile=node_modules/.cache/upload-progress.mjs --log-level=error && node scripts/check-upload-progress.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.0",
