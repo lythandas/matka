@@ -399,10 +399,14 @@ const PostDetailDialog: React.FC<PostDetailDialogProps> = ({
         return;
       }
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      // On the reading column the carousel keys are disabled — the text
-      // owns the interaction there (photo nav is a stage concern).
-      if (sc && sc.scrollTop >= sc.clientHeight) return;
-      if (sc) sc.scrollTop = 0;
+      // The carousel keys belong to the immersive screen only. The
+      // reading column starts at exactly one viewport of scroll, so it
+      // is visible as soon as scrollTop > 0 — from there the user is
+      // reading, and the arrows must neither change the photo nor yank
+      // the scroll back to the top. Scroll-snap (proximity, screen 1 is
+      // the only snap point) pulls small accidental scrolls back to 0,
+      // so the photo state rests at exactly scrollTop === 0.
+      if (sc && sc.scrollTop > 0) return;
       if (e.key === 'ArrowRight') {
         if (currentMediaIndex < items.length - 1) {
           setCurrentMediaIndex(currentMediaIndex + 1);
