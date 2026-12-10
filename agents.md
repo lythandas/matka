@@ -611,3 +611,38 @@ and ManageAccountDialog — it overlapped the top-bar publish/save button.
   (`DCIM/Camera`) instead of the Gallery option, or an original downloaded
   from Immich / any document provider serving raw bytes; the composer's
   "Ma position" (browser geolocation) is unaffected. iOS still untested.
+
+## Barre de progression d'upload (branche upload-progress, 2026-12-10)
+
+- Feature: remplacement du texte « Téléchargement... » figé par une barre de
+  progression réelle (octets réellement envoyés, XHR `upload.onprogress`),
+  agrégée sur tout le lot, avec « photo 2/5 · 42 % » puis « Traitement... »
+  quand le corps est parti mais que le serveur transcode (sharp/HEIC). Pas de
+  vitesse ni d'ETA (directive utilisateur). Même barre desktop/mobile sur les
+  3 surfaces: CreatePostFormContent, EditPostDialog (desktop + mobile),
+  ManageAccountDialog (image de profil).
+- Implementation (frontend only, zéro changement backend — le corps de
+  requête JSON base64 est inchangé): driver partagé
+  `src/utils/upload.ts` (`uploadMediaWithProgress`, `uploadMediaFile`,
+  `aggregateProgress`, `fileToBase64`) qui remplace les 3 copies inline du
+  FileReader+fetch; composant `src/components/UploadProgressBar.tsx`
+  (radix Progress h-2); clés i18n `common.uploadFileOf` +
+  `common.processingMedia` (4 locales).
+- Check: `npm run check:uploads` (pattern check-* existant, esbuild --bundle
+  car le driver importe ../config/api; le --bundle inline les imports que node
+  ne saurait pas résoudre depuis node_modules/.cache). Fait partie des gates
+  de merge.
+- Design doc: `docs/superpowers/specs/2026-12-10-upload-progress-design.md`,
+  plan: `docs/superpowers/plans/2026-12-10-upload-progress.md`.
+- Validated: tsc, 6 check:*, integration test du driver contre la vraie stack
+  locale (branche sur :8081, `docker compose -p matka-uploadprogress`,
+  override db sans ports + app 8081:8080) — requête acceptée, séquence
+  d'états 0→…→100→processing, mediaInfo parsé. Rendu visuel en navigateur à
+  valider par l'utilisateur (http://localhost:8081, user progresstest/
+  test1234, compte admin créé pour l'occasion — à nettoyer ou garder).
+- Post-revue live (utilisateur, :8081): la barre desktop du formulaire de
+  création était dans le conteneur aperçu (vide au premier upload) → jamais
+  rendue; déplacée top-level (28b3050). Clé indexPage.uploadingMedia
+  manquante (bouton affichait le code brut) ajoutée aux 4 locales — bug
+  préexistant. Sur localhost l'upload est instantané: la barre se valide au
+  throttle DevTools ou en vraie connexion mobile.

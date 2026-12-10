@@ -20,6 +20,8 @@ import MapComponent from './MapComponent';
 import { API_BASE_URL } from '@/config/api';
 import { MAX_CONTENT_FILE_SIZE_BYTES, SUPPORTED_MEDIA_TYPES } from '@/config/constants';
 import { firstPhotoGps } from '@/utils/exifGps';
+import { uploadMediaWithProgress, UploadProgressState, UploadError } from '@/utils/upload';
+import { UploadProgressBar } from '@/components/UploadProgressBar';
 import { Post, MediaInfo, JourneyCollaborator } from '@/types';
 import LocationSearch from './LocationSearch';
 import { useAuth } from '@/contexts/AuthContext';
@@ -48,6 +50,7 @@ const EditPostDialog: React.FC<EditPostDialogProps> = ({ isOpen, onClose, post, 
   const [newlySelectedFiles, setNewlySelectedFiles] = useState<File[]>([]);
   const [localPreviewUrls, setLocalPreviewUrls] = useState<string[]>([]);
   const [isUploadingMedia, setIsUploadingMedia] = useState<boolean>(false);
+  const [uploadProgress, setUploadProgress] = useState<UploadProgressState | null>(null);
   const [coordinates, setCoordinates] = useState<{ lat: number; lng: number } | null>(post.coordinates || null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [locationLoading, setLocationLoading] = useState<boolean>(false);
@@ -74,53 +77,25 @@ const EditPostDialog: React.FC<EditPostDialogProps> = ({ isOpen, onClose, post, 
 
   const uploadMediaToServer = async (files: File[]) => {
     setIsUploadingMedia(true);
-    const uploadedMedia: MediaInfo[] = [];
     try {
-      for (const file of files) {
-        const reader = new FileReader();
-        reader.readAsDataURL(file);
-        const base64Data: string = await new Promise((resolve, reject) => {
-          reader.onloadend = () => {
-            if (typeof reader.result === 'string') {
-              resolve(reader.result.split(',')[1]);
-            } else {
-              reject(new Error("Failed to read file."));
-            }
-          };
-          reader.onerror = (error) => {
-            console.error("FileReader error:", error);
-            reject(new Error("Failed to read file."));
-          };
-        });
-
-        const response = await fetch(`${API_BASE_URL}/media/upload-media`, { // Corrected endpoint
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-          },
-          body: JSON.stringify({ fileBase64: base64Data, fileType: file.type, isProfileImage: false }),
-        });
-
-        if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.message || t('common.failedToUploadMedia', { fileName: file.name }));
-        }
-
-        const data = await response.json();
-        uploadedMedia.push(data.mediaInfo);
-      }
+      const uploadedMedia = await uploadMediaWithProgress(files, {
+        token,
+        isProfileImage: false,
+        onState: setUploadProgress,
+      });
       setCurrentMediaItems((prev) => [...prev, ...uploadedMedia]);
       setNewlySelectedFiles([]);
       setLocalPreviewUrls([]);
       showSuccess(t('common.mediaUploadedSuccessfully'));
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error uploading media:', error);
-      showError(error.message || t('common.failedToUploadMediaGeneric'));
+      const message = error instanceof UploadError ? error.serverMessage : (error as Error).message;
+      showError(message || t('common.failedToUploadMediaGeneric'));
       setNewlySelectedFiles([]);
       setLocalPreviewUrls([]);
     } finally {
       setIsUploadingMedia(false);
+      setUploadProgress(null);
     }
   };
 
@@ -395,8 +370,10 @@ const EditPostDialog: React.FC<EditPostDialogProps> = ({ isOpen, onClose, post, 
                   ))}
                 </div>
               )}
-              {isUploadingMedia && (
-                <p className="px-4 pb-2 text-center text-sm text-primary">{t('common.uploading')}</p>
+              {isUploadingMedia && uploadProgress && (
+                <div className="px-4 pb-2">
+                  <UploadProgressBar state={uploadProgress} />
+                </div>
               )}
 
               <Textarea
@@ -635,8 +612,10 @@ const EditPostDialog: React.FC<EditPostDialogProps> = ({ isOpen, onClose, post, 
                   )}
                 </Button>
               </div>
-              {isUploadingMedia && (
-                <p className="text-sm text-center text-primary mt-1">{t('editPostDialog.uploadingMedia')}</p>
+              {isUploadingMedia && uploadProgress && (
+                <div className="mt-1">
+                  <UploadProgressBar state={uploadProgress} />
+                </div>
               )}
 
               {displayedMedia.length > 0 && (
