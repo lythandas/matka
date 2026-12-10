@@ -89,6 +89,7 @@
     "permissionDeniedLocation": "Permission refusée d'accéder à la position.",
     "locationUnavailable": "Les informations de position ne sont pas disponibles.",
     "locationRequestTimedOut": "La demande d'obtention de la position de l'utilisateur a expiré.",
+    "locationDetectedFromPhoto": "Localisation détectée dans les métadonnées de la photo.",
     "locationRetrievedSuccessfully": "Position récupérée avec succès !",
     "locationCleared": "Position effacée.",
     "authRequiredCreatePost": "Authentification requise pour créer une publication.",

@@ -89,6 +89,7 @@
     "permissionDeniedLocation": "Permission denied to access location.",
     "locationUnavailable": "Location information is unavailable.",
     "locationRequestTimedOut": "The request to get user location timed out.",
+    "locationDetectedFromPhoto": "Location detected from the photo's metadata.",
     "locationRetrievedSuccessfully": "Location retrieved successfully!",
     "locationCleared": "Location cleared.",
     "authRequiredCreatePost": "Authentication required to create a post.",

@@ -14,6 +14,7 @@ import PostDatePicker from './PostDatePicker';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { API_BASE_URL } from '@/config/api';
 import { MAX_CONTENT_FILE_SIZE_BYTES, SUPPORTED_MEDIA_TYPES } from '@/config/constants';
+import { firstPhotoGps } from '@/utils/exifGps';
 import { Post, MediaInfo, Journey, User, JourneyCollaborator } from '@/types';
 import { useTranslation } from 'react-i18next';
 import { getDateFnsLocale } from '@/utils/date-locales';
@@ -141,6 +142,16 @@ const CreatePostFormContent: React.FC<CreatePostFormContentProps> = ({
       if (validFiles.length > 0) {
         setSelectedFiles(validFiles);
         uploadMediaToServer(validFiles);
+        // EXIF GPS pre-fill: first photo with GPS fills the post location,
+        // never over an existing one (map + ✕ still allow fixing it).
+        if (!coordinates) {
+          firstPhotoGps(validFiles).then((gps) => {
+            if (gps) {
+              setCoordinates((prev) => prev ?? gps);
+              showSuccess(t('common.locationDetectedFromPhoto'));
+            }
+          });
+        }
       } else {
         setSelectedFiles([]);
       }

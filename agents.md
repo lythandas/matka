@@ -574,3 +574,27 @@ and ManageAccountDialog — it overlapped the top-bar publish/save button.
   uploads file, deleted after validation. Roundtrips portrait↔3:2, full
   walk through all posts, halves click, zoom: all green, zero console
   errors.
+
+## v2.4.0 — pre-fill post location from photo EXIF GPS
+
+- Feature: photos carrying GPS in their EXIF automatically pre-fill the
+  post's location in the creation form and the edit dialog (only when the
+  post has none — never over an existing location). First photo with GPS in
+  selection order wins; videos skipped. Toast
+  `common.locationDetectedFromPhoto` (4 locales), map + ✕ unchanged for
+  fixing/removing.
+- Implementation (frontend only, zero backend/DB change): `exifr` 7.1.3 in
+  the browser, new util `src/utils/exifGps.ts`
+  (`extractPhotoGps`/`firstPhotoGps`, silent on missing GPS), wired in
+  `handleMediaFileChange` of CreatePostFormContent (shared mobile/desktop)
+  and EditPostDialog, in parallel with the upload, functional guard
+  `setCoordinates(prev => prev ?? gps)`.
+- Design doc: `docs/superpowers/specs/2026-12-10-exif-gps-autolocation-design.md`
+  (approach 1 frontend-only chosen over backend-at-upload).
+- Validated: typecheck, 5 merge checks, vite build, locales JSON, node smoke
+  test of the util (geotagged/no-GPS/order/video). NOT yet validated
+  hands-on in a browser: user had no test device at ship time. Open point:
+  iOS Safari long stripped GPS EXIF at file-pick; 2025 reports say the web
+  picker now preserves it — to confirm from a phone on first occasion.
+  Reminder: originals served by `/uploads` keep full EXIF GPS in the clear
+  on public journeys (pre-existing, unaddressed).

@@ -89,6 +89,7 @@
     "permissionDeniedLocation": "Berechtigung zum Zugriff auf den Standort verweigert.",
     "locationUnavailable": "Standortinformationen sind nicht verfügbar.",
     "locationRequestTimedOut": "Die Anforderung zum Abrufen des Benutzerstandorts wurde überschritten.",
+    "locationDetectedFromPhoto": "Standort aus den Fotometadaten erkannt.",
     "locationRetrievedSuccessfully": "Standort erfolgreich abgerufen!",
     "locationCleared": "Standort gelöscht.",
     "authRequiredCreatePost": "Authentifizierung zum Erstellen eines Beitrags erforderlich.",

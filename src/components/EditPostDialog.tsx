@@ -19,6 +19,7 @@ import { showError, showSuccess } from '@/utils/toast';
 import MapComponent from './MapComponent';
 import { API_BASE_URL } from '@/config/api';
 import { MAX_CONTENT_FILE_SIZE_BYTES, SUPPORTED_MEDIA_TYPES } from '@/config/constants';
+import { firstPhotoGps } from '@/utils/exifGps';
 import { Post, MediaInfo, JourneyCollaborator } from '@/types';
 import LocationSearch from './LocationSearch';
 import { useAuth } from '@/contexts/AuthContext';
@@ -146,6 +147,16 @@ const EditPostDialog: React.FC<EditPostDialogProps> = ({ isOpen, onClose, post, 
         setNewlySelectedFiles(validFiles);
         setLocalPreviewUrls(newLocalPreviews);
         uploadMediaToServer(validFiles);
+        // EXIF GPS pre-fill: first photo with GPS fills the post location,
+        // only when the post has none yet (never over an existing one).
+        if (!coordinates) {
+          firstPhotoGps(validFiles).then((gps) => {
+            if (gps) {
+              setCoordinates((prev) => prev ?? gps);
+              showSuccess(t('common.locationDetectedFromPhoto'));
+            }
+          });
+        }
       } else {
         setNewlySelectedFiles([]);
         setLocalPreviewUrls([]);
