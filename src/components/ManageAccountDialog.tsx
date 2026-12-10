@@ -15,6 +15,8 @@ import { Label } from "@/components/ui/label";
 import { Loader2, Save, X, XCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { showError, showSuccess } from '@/utils/toast';
+import { uploadMediaWithProgress, UploadProgressState } from '@/utils/upload';
+import { UploadProgressBar } from '@/components/UploadProgressBar';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAvatarInitials } from '@/lib/utils';
@@ -64,6 +66,7 @@ const ManageAccountDialog: React.FC<ManageAccountDialogProps> = ({ isOpen, onClo
   const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isUploadingImage, setIsUploadingImage] = useState<boolean>(false);
+  const [uploadProgress, setUploadProgress] = useState<UploadProgressState | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedLanguage, setSelectedLanguage] = useState<string>(currentUser.language || 'en');
@@ -85,38 +88,14 @@ const ManageAccountDialog: React.FC<ManageAccountDialogProps> = ({ isOpen, onClo
   const uploadImageToServer = async (file: File) => {
     setIsUploadingImage(true);
     try {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      const base64Data: string = await new Promise((resolve, reject) => {
-        reader.onloadend = () => {
-          if (typeof reader.result === 'string') {
-            resolve(reader.result.split(',')[1]);
-          } else {
-            reject(new Error("Failed to read image file."));
-          }
-        };
-        reader.onerror = (error) => {
-          console.error("FileReader error:", error);
-          reject(new Error("Failed to read image file."));
-        };
+      const [mediaInfo] = await uploadMediaWithProgress([file], {
+        token,
+        isProfileImage: true,
+        onState: setUploadProgress,
       });
-
-      const response = await fetch(`${API_BASE_URL}/media/upload-media`, { // Updated endpoint
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
-        body: JSON.stringify({ fileBase64: base64Data, fileType: file.type, isProfileImage: true }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to upload image');
-      }
-
-      const data = await response.json();
-      setProfileImageUrl(data.mediaInfo.urls.medium || data.mediaInfo.urls.original);
+      // Profile upload always returns an image (cropped client-side to jpeg).
+      const urls = mediaInfo.type === 'image' ? mediaInfo.urls : undefined;
+      setProfileImageUrl(urls?.medium || urls?.original);
       setLocalPreviewUrl(null);
       showSuccess(t('common.successProfileImageUpload'));
     } catch (error) {
@@ -127,6 +106,7 @@ const ManageAccountDialog: React.FC<ManageAccountDialogProps> = ({ isOpen, onClo
       setLocalPreviewUrl(null);
     } finally {
       setIsUploadingImage(false);
+      setUploadProgress(null);
     }
   };
 
@@ -317,8 +297,10 @@ const ManageAccountDialog: React.FC<ManageAccountDialogProps> = ({ isOpen, onClo
           </Button>
         )}
       </div>
-      {isUploadingImage && (
-        <p className="text-sm text-center text-primary mt-1">{t('common.uploading')}</p>
+      {isUploadingImage && uploadProgress && (
+        <div className="mt-1">
+          <UploadProgressBar state={uploadProgress} />
+        </div>
       )}
     </div>
   );
