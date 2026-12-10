@@ -15,6 +15,8 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { API_BASE_URL } from '@/config/api';
 import { MAX_CONTENT_FILE_SIZE_BYTES, SUPPORTED_MEDIA_TYPES } from '@/config/constants';
 import { firstPhotoGps } from '@/utils/exifGps';
+import { uploadMediaWithProgress, UploadProgressState } from '@/utils/upload';
+import { UploadProgressBar } from '@/components/UploadProgressBar';
 import { Post, MediaInfo, Journey, User, JourneyCollaborator } from '@/types';
 import { useTranslation } from 'react-i18next';
 import { getDateFnsLocale } from '@/utils/date-locales';
@@ -56,6 +58,7 @@ const CreatePostFormContent: React.FC<CreatePostFormContentProps> = ({
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploadedMediaItems, setUploadedMediaItems] = useState<MediaInfo[]>([]);
   const [isUploadingMedia, setIsUploadingMedia] = useState<boolean>(false);
+  const [uploadProgress, setUploadProgress] = useState<UploadProgressState | null>(null);
   const [coordinates, setCoordinates] = useState<{ lat: number; lng: number } | null>(null);
   const [locationSelectionMode, setLocationSelectionMode] = useState<'none' | 'current' | 'search'>('none');
   const [locationLoading, setLoadingLocation] = useState<boolean>(false);
@@ -74,51 +77,22 @@ const CreatePostFormContent: React.FC<CreatePostFormContentProps> = ({
 
   const uploadMediaToServer = async (files: File[]) => {
     setIsUploadingMedia(true);
-    const newUploadedMedia: MediaInfo[] = [];
     try {
-      for (const file of files) {
-        const reader = new FileReader();
-        reader.readAsDataURL(file);
-        const base64Data: string = await new Promise((resolve, reject) => {
-          reader.onloadend = () => {
-            if (typeof reader.result === 'string') {
-              resolve(reader.result.split(',')[1]);
-            } else {
-              reject(new Error("Failed to read file."));
-            }
-          };
-          reader.onerror = (error) => {
-            console.error("FileReader error:", error);
-            reject(new Error("Failed to read file."));
-          };
-        });
-
-        const response = await fetch(`${API_BASE_URL}/media/upload-media`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-          },
-          body: JSON.stringify({ fileBase64: base64Data, fileType: file.type, isProfileImage: false }),
-        });
-
-        if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.message || t('common.failedToUploadMedia', { fileName: file.name }));
-        }
-
-        const data = await response.json();
-        newUploadedMedia.push(data.mediaInfo);
-      }
+      const newUploadedMedia = await uploadMediaWithProgress(files, {
+        token,
+        isProfileImage: false,
+        onState: setUploadProgress,
+      });
       setUploadedMediaItems((prev) => [...prev, ...newUploadedMedia]);
       setSelectedFiles([]);
       showSuccess(t('common.mediaUploadedSuccessfully'));
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error uploading media:', error);
-      showError(error.message || t('common.failedToUploadMediaGeneric'));
+      showError((error as Error).message || t('common.failedToUploadMediaGeneric'));
       setSelectedFiles([]);
     } finally {
       setIsUploadingMedia(false);
+      setUploadProgress(null);
     }
   };
 
@@ -488,8 +462,10 @@ const CreatePostFormContent: React.FC<CreatePostFormContentProps> = ({
               </button>
             </div>
           )}
-          {isUploadingMedia && (
-            <p className="px-4 pb-2 text-center text-sm text-primary">{t('common.uploading')}</p>
+          {isUploadingMedia && uploadProgress && (
+            <div className="px-4 pb-2">
+              <UploadProgressBar state={uploadProgress} />
+            </div>
           )}
 
           <Textarea
@@ -649,8 +625,10 @@ const CreatePostFormContent: React.FC<CreatePostFormContentProps> = ({
                 </Button>
               </div>
             ))}
-            {isUploadingMedia && (
-              <p className="text-sm text-center text-primary mt-1">{t('common.uploading')}</p>
+            {isUploadingMedia && uploadProgress && (
+              <div className="mt-1">
+                <UploadProgressBar state={uploadProgress} />
+              </div>
             )}
             {coordinates && (
               <div className="relative">
